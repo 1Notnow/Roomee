@@ -1,0 +1,616 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all (Pillar 1)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // SHARED HELPERS (Pillars 3, 4, 6, 7, 8)
+    // =========================================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        (
+          request.auth.token.email == '22nanishkayow@gmail.com' &&
+          request.auth.token.email_verified == true
+        ) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_:.-]+$');
+    }
+
+    function nonEmptyStr(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function optStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function hasAllowedSelfRole(role) {
+      return role in ['HUNTER', 'AGENT', 'LANDLORD', 'TENANT', 'HOST'];
+    }
+
+    function isMessageParentValid(conversationId, reqParticipants) {
+      let conv = get(/databases/$(database)/documents/conversations/$(conversationId));
+      return conv.data != null &&
+        request.auth.uid in conv.data.participantIds &&
+        reqParticipants == conv.data.participantIds;
+    }
+
+    // =========================================================================
+    // STARTUP CONNECTION PROBE (read-only single doc)
+    // =========================================================================
+
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+
+    // =========================================================================
+    // ADMIN ALLOWLIST (/admins/{uid})
+    // =========================================================================
+
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(uid) &&
+        request.resource.data.keys().hasAll(['uid', 'grantedBy', 'createdAt']) &&
+        request.resource.data.keys().hasOnly(['uid', 'grantedBy', 'createdAt']) &&
+        request.resource.data.uid == uid &&
+        nonEmptyStr(request.resource.data.grantedBy, 128) &&
+        request.resource.data.createdAt == request.time;
+      allow update, delete: if isAdmin() && isValidId(uid);
+    }
+
+    // =========================================================================
+    // PUBLIC NON-PII USER PROFILES (/users/{userId})
+    // =========================================================================
+
+    function isValidUserPublicCreate(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'verificationStatus', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'role', 'verificationStatus', 'photoUrl', 'county', 'createdAt', 'updatedAt']) &&
+        data.uid == userId &&
+        nonEmptyStr(data.displayName, 100) &&
+        hasAllowedSelfRole(data.role) &&
+        data.verificationStatus == 'unverified' &&
+        optStr(data, 'photoUrl', 500) &&
+        optStr(data, 'county', 64) &&
+        data.createdAt == request.time &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidUserPublicSelfUpdate(data, existing) {
+      return data.diff(existing).affectedKeys().hasOnly(['displayName', 'photoUrl', 'county', 'updatedAt']) &&
+        nonEmptyStr(data.displayName, 100) &&
+        optStr(data, 'photoUrl', 500) &&
+        optStr(data, 'county', 64) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidUserPublicAdminUpdate(data, existing, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'verificationStatus', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'role', 'verificationStatus', 'photoUrl', 'county', 'createdAt', 'updatedAt']) &&
+        data.uid == userId &&
+        data.createdAt == existing.createdAt &&
+        nonEmptyStr(data.displayName, 100) &&
+        data.role in ['HUNTER', 'AGENT', 'LANDLORD', 'TENANT', 'HOST', 'FINANCE_ADMIN', 'SUPER_ADMIN'] &&
+        data.verificationStatus in ['unverified', 'pending', 'verified', 'rejected'] &&
+        optStr(data, 'photoUrl', 500) &&
+        optStr(data, 'county', 64) &&
+        data.updatedAt == request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isAuthenticated() && isValidId(userId);
+      allow list: if isAdmin();
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUserPublicCreate(request.resource.data, userId);
+      allow update: if isValidId(userId) && (
+        (isOwner(userId) && isValidUserPublicSelfUpdate(request.resource.data, resource.data)) ||
+        (isAdmin() && isValidUserPublicAdminUpdate(request.resource.data, resource.data, userId))
+      );
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // Private PII subcollection (/users/{userId}/private/{profileId})
+      match /private/{profileId} {
+        allow get: if isValidId(userId) && isValidId(profileId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          profileId == 'info' &&
+          request.resource.data.keys().hasAll(['uid', 'email', 'role', 'kycStatus', 'updatedAt']) &&
+          request.resource.data.keys().hasOnly(['uid', 'email', 'phoneE164', 'emergencyContactPhone', 'role', 'kycStatus', 'updatedAt']) &&
+          request.resource.data.uid == userId &&
+          nonEmptyStr(request.resource.data.email, 200) &&
+          optStr(request.resource.data, 'phoneE164', 24) &&
+          optStr(request.resource.data, 'emergencyContactPhone', 24) &&
+          hasAllowedSelfRole(request.resource.data.role) &&
+          request.resource.data.kycStatus == 'NOT_SUBMITTED' &&
+          request.resource.data.updatedAt == request.time;
+        allow update: if isValidId(userId) && profileId == 'info' && (
+          (
+            isOwner(userId) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'phoneE164', 'emergencyContactPhone', 'updatedAt']) &&
+            nonEmptyStr(request.resource.data.email, 200) &&
+            optStr(request.resource.data, 'phoneE164', 24) &&
+            optStr(request.resource.data, 'emergencyContactPhone', 24) &&
+            request.resource.data.updatedAt == request.time
+          ) || (
+            isAdmin() &&
+            request.resource.data.uid == userId &&
+            request.resource.data.kycStatus in ['NOT_SUBMITTED', 'PENDING_VERIFICATION', 'VERIFIED', 'REJECTED'] &&
+            request.resource.data.updatedAt == request.time
+          )
+        );
+        allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // =========================================================================
+    // PROPERTY LISTINGS (/properties/{propertyId})
+    // =========================================================================
+
+    function isValidPropertyFields(data, propertyId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'ownerName', 'title', 'propertyType', 'county',
+          'neighborhood', 'address', 'rentMonthly', 'securityDeposit',
+          'bedrooms', 'bathrooms', 'status', 'verificationStatus',
+          'isPublished', 'amenities', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'ownerName', 'title', 'propertyType', 'county',
+          'neighborhood', 'address', 'rentMonthly', 'securityDeposit',
+          'bedrooms', 'bathrooms', 'status', 'verificationStatus',
+          'isPublished', 'amenities', 'coverImage', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == propertyId &&
+        isValidId(data.ownerId) &&
+        nonEmptyStr(data.ownerName, 100) &&
+        nonEmptyStr(data.title, 140) &&
+        nonEmptyStr(data.propertyType, 48) &&
+        nonEmptyStr(data.county, 64) &&
+        nonEmptyStr(data.neighborhood, 80) &&
+        nonEmptyStr(data.address, 200) &&
+        data.rentMonthly is number && data.rentMonthly >= 500 && data.rentMonthly <= 50000000 &&
+        data.securityDeposit is number && data.securityDeposit >= 0 && data.securityDeposit <= 50000000 &&
+        data.bedrooms is int && data.bedrooms >= 0 && data.bedrooms <= 50 &&
+        data.bathrooms is int && data.bathrooms >= 0 && data.bathrooms <= 50 &&
+        data.status in ['vacant', 'occupied', 'reserved', 'draft'] &&
+        data.verificationStatus in ['unverified', 'pending', 'verified', 'rejected'] &&
+        data.isPublished is bool &&
+        data.amenities is list && data.amenities.size() <= 30 &&
+        optStr(data, 'coverImage', 500);
+    }
+
+    match /properties/{propertyId} {
+      allow get, list: if (resource.data.isPublished == true && resource.data.verificationStatus == 'verified') ||
+        (isAuthenticated() && (resource.data.ownerId == request.auth.uid || isAdmin()));
+
+      allow create: if isAuthenticated() &&
+        isValidId(propertyId) &&
+        isValidPropertyFields(request.resource.data, propertyId) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time && (
+          isAdmin() || (
+            request.resource.data.ownerId == request.auth.uid &&
+            request.resource.data.verificationStatus == 'unverified' &&
+            request.resource.data.isPublished == false
+          )
+        );
+
+      allow update: if isAuthenticated() &&
+        isValidId(propertyId) &&
+        isValidPropertyFields(request.resource.data, propertyId) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.ownerId == resource.data.ownerId &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time && (
+          isAdmin() || (
+            resource.data.ownerId == request.auth.uid &&
+            request.resource.data.verificationStatus == resource.data.verificationStatus &&
+            (request.resource.data.isPublished == false || resource.data.verificationStatus == 'verified')
+          )
+        );
+
+      allow delete: if isAuthenticated() && isValidId(propertyId) && (resource.data.ownerId == request.auth.uid || isAdmin());
+    }
+
+    // =========================================================================
+    // SAVED SEARCHES (/savedSearches/{searchId})
+    // =========================================================================
+
+    function isValidSavedSearch(data, searchId) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'county', 'maxRent', 'notifyOnMatch', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'title', 'county', 'neighborhood', 'propertyType', 'maxRent', 'minBedrooms', 'notifyOnMatch', 'createdAt', 'updatedAt']) &&
+        data.id == searchId &&
+        isValidId(data.userId) &&
+        nonEmptyStr(data.title, 120) &&
+        nonEmptyStr(data.county, 64) &&
+        optStr(data, 'neighborhood', 80) &&
+        optStr(data, 'propertyType', 48) &&
+        data.maxRent is number && data.maxRent >= 0 && data.maxRent <= 50000000 &&
+        (!('minBedrooms' in data) || (data.minBedrooms is int && data.minBedrooms >= 0 && data.minBedrooms <= 50)) &&
+        data.notifyOnMatch is bool;
+    }
+
+    match /savedSearches/{searchId} {
+      allow get, list: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() &&
+        isValidId(searchId) &&
+        isValidSavedSearch(request.resource.data, searchId) &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isAuthenticated() &&
+        isValidId(searchId) &&
+        resource.data.userId == request.auth.uid &&
+        isValidSavedSearch(request.resource.data, searchId) &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isAuthenticated() && isValidId(searchId) && (resource.data.userId == request.auth.uid || isAdmin());
+    }
+
+    // =========================================================================
+    // CONVERSATIONS & MESSAGES (/conversations/{conversationId})
+    // =========================================================================
+
+    function isValidConversation(data, conversationId) {
+      return data.keys().hasAll([
+          'id', 'title', 'participantIds', 'contextType', 'retentionPolicy',
+          'isBlocked', 'isReported', 'lastMessage', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'participantIds', 'contextType', 'propertyId',
+          'retentionPolicy', 'isBlocked', 'isReported', 'lastMessage',
+          'lastMessageAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == conversationId &&
+        nonEmptyStr(data.title, 120) &&
+        data.participantIds is list && data.participantIds.size() >= 2 && data.participantIds.size() <= 4 &&
+        data.contextType in ['property', 'viewing', 'reservation'] &&
+        optStr(data, 'propertyId', 128) &&
+        data.retentionPolicy in ['STANDARD_90_DAYS', 'INVESTIGATION_HOLD_7_YEARS'] &&
+        data.isBlocked is bool &&
+        data.isReported is bool &&
+        data.lastMessage is string && data.lastMessage.size() <= 500;
+    }
+
+    match /conversations/{conversationId} {
+      allow get, list: if isAuthenticated() && (request.auth.uid in resource.data.participantIds || isAdmin());
+
+      allow create: if isAuthenticated() &&
+        isValidId(conversationId) &&
+        isValidConversation(request.resource.data, conversationId) &&
+        request.auth.uid in request.resource.data.participantIds &&
+        request.resource.data.retentionPolicy == 'STANDARD_90_DAYS' &&
+        request.resource.data.isBlocked == false &&
+        request.resource.data.isReported == false &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+
+      allow update: if isAuthenticated() &&
+        isValidId(conversationId) &&
+        isValidConversation(request.resource.data, conversationId) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.participantIds == resource.data.participantIds &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time && (
+          isAdmin() || (
+            request.auth.uid in resource.data.participantIds &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'lastMessage', 'lastMessageAt', 'isBlocked', 'isReported', 'retentionPolicy', 'updatedAt'
+            ]) && (
+              request.resource.data.retentionPolicy == resource.data.retentionPolicy ||
+              (request.resource.data.retentionPolicy == 'INVESTIGATION_HOLD_7_YEARS' && request.resource.data.isReported == true)
+            )
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(conversationId);
+
+      // Immutable Chat Messages (/conversations/{conversationId}/messages/{messageId})
+      match /messages/{messageId} {
+        allow get, list: if isAuthenticated() && (request.auth.uid in resource.data.participantIds || isAdmin());
+
+        allow create: if isAuthenticated() &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          request.resource.data.keys().hasAll([
+            'id', 'conversationId', 'participantIds', 'senderId', 'senderName',
+            'senderRole', 'messageType', 'text', 'deliveryStatus', 'createdAt'
+          ]) &&
+          request.resource.data.keys().hasOnly([
+            'id', 'conversationId', 'participantIds', 'senderId', 'senderName',
+            'senderRole', 'messageType', 'text', 'deliveryStatus', 'createdAt'
+          ]) &&
+          request.resource.data.id == messageId &&
+          request.resource.data.conversationId == conversationId &&
+          request.resource.data.senderId == request.auth.uid &&
+          nonEmptyStr(request.resource.data.senderName, 100) &&
+          request.resource.data.senderRole in ['hunter', 'host', 'landlord', 'agent', 'system'] &&
+          request.resource.data.messageType in ['text', 'property_card', 'viewing_info', 'attachment', 'system'] &&
+          nonEmptyStr(request.resource.data.text, 2000) &&
+          request.resource.data.deliveryStatus == 'sent' &&
+          request.resource.data.createdAt == request.time &&
+          isMessageParentValid(conversationId, request.resource.data.participantIds);
+
+        // Only deliveryStatus transitions (sent -> delivered -> read) allowed; text/sender immutable
+        allow update: if isAuthenticated() &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          (request.auth.uid in resource.data.participantIds || isAdmin()) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deliveryStatus']) &&
+          request.resource.data.deliveryStatus in ['delivered', 'read'];
+
+        allow delete: if false;
+      }
+    }
+
+    // =========================================================================
+    // ACCOUNT KYC APPLICATIONS (/kycApplications/{applicationId})
+    // =========================================================================
+
+    match /kycApplications/{applicationId} {
+      allow get, list: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isAuthenticated() &&
+        isValidId(applicationId) &&
+        request.resource.data.keys().hasAll(['id', 'userId', 'submitterAuthority', 'propertyType', 'status', 'submittedAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['id', 'userId', 'submitterAuthority', 'propertyType', 'status', 'notes', 'submittedAt', 'updatedAt']) &&
+        request.resource.data.id == applicationId &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.submitterAuthority in ['OWNER', 'LANDLORD', 'LICENSED_AGENT', 'PROPERTY_MANAGER', 'CARETAKER'] &&
+        nonEmptyStr(request.resource.data.propertyType, 48) &&
+        request.resource.data.status == 'PENDING_VERIFICATION' &&
+        optStr(request.resource.data, 'notes', 1000) &&
+        request.resource.data.submittedAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(applicationId) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']) &&
+        request.resource.data.status in ['PENDING_VERIFICATION', 'VERIFIED', 'REJECTED'] &&
+        optStr(request.resource.data, 'notes', 1000) &&
+        request.resource.data.updatedAt == request.time;
+
+      allow delete: if isAdmin() && isValidId(applicationId);
+    }
+
+    // =========================================================================
+    // PORTAL KYC POLICY & REQUIRED DOCUMENT RULES (/kycPolicies/{portalId})
+    // =========================================================================
+
+    function isValidKycPortalPolicy(data, portalId) {
+      return data.keys().hasAll(['portal', 'portalLabel', 'description', 'kycEnabled', 'documents', 'updatedAt']) &&
+        data.keys().hasOnly(['portal', 'portalLabel', 'description', 'kycEnabled', 'documents', 'updatedAt', 'updatedBy']) &&
+        data.portal == portalId &&
+        data.portal in ['LANDLORD', 'AGENT', 'HOST', 'TENANT', 'HUNTER'] &&
+        nonEmptyStr(data.portalLabel, 120) &&
+        nonEmptyStr(data.description, 400) &&
+        data.kycEnabled is bool &&
+        data.documents is list &&
+        data.documents.size() <= 40 &&
+        (
+          data.documents.size() == 0 ||
+          (
+            data.documents[0] is map &&
+            data.documents[0].keys().hasAll([
+              'id', 'docKey', 'label', 'description', 'acceptedFormats',
+              'requiresReferenceNumber', 'requiresFileUpload', 'enabled', 'required',
+              'isBuiltIn', 'updatedAt'
+            ]) &&
+            nonEmptyStr(data.documents[0].id, 80) &&
+            nonEmptyStr(data.documents[0].docKey, 60) &&
+            nonEmptyStr(data.documents[0].label, 120) &&
+            data.documents[0].description is string && data.documents[0].description.size() <= 260 &&
+            data.documents[0].acceptedFormats in ['IMAGE_OR_PDF', 'IMAGE_ONLY', 'PDF_ONLY', 'REFERENCE_ONLY'] &&
+            data.documents[0].requiresReferenceNumber is bool &&
+            data.documents[0].requiresFileUpload is bool &&
+            data.documents[0].enabled is bool &&
+            data.documents[0].required is bool &&
+            data.documents[0].isBuiltIn is bool &&
+            nonEmptyStr(data.documents[0].updatedAt, 64)
+          )
+        ) &&
+        optStr(data, 'updatedBy', 120) &&
+        data.updatedAt == request.time;
+    }
+
+    match /kycPolicies/{portalId} {
+      allow get: if isValidId(portalId);
+      allow list: if resource.data.portal in ['LANDLORD', 'AGENT', 'HOST', 'TENANT', 'HUNTER'];
+
+      allow create: if isAdmin() &&
+        isValidId(portalId) &&
+        isValidKycPortalPolicy(request.resource.data, portalId);
+
+      allow update: if isAdmin() &&
+        isValidId(portalId) &&
+        isValidKycPortalPolicy(request.resource.data, portalId) &&
+        request.resource.data.portal == resource.data.portal;
+
+      allow delete: if isAdmin() && isValidId(portalId);
+    }
+
+    // =========================================================================
+    // PAID LISTING PROMOTION SYSTEM
+    // =========================================================================
+
+    function isAuthorizedPromoterRole(role) {
+      return role in ['LANDLORD', 'AGENT', 'PROPERTY_MANAGER', 'SUPER_ADMIN'];
+    }
+
+    function isValidPromotionPackage(data, packageId) {
+      return data.keys().hasAll([
+          'id', 'type', 'name', 'description', 'priceKsh', 'currency', 'durationDays',
+          'isExamplePricing', 'isActive', 'badgeLabel', 'availablePlacements',
+          'maxActiveCampaigns', 'maxActivePerListing', 'benefits', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'type', 'name', 'description', 'priceKsh', 'currency', 'durationDays',
+          'isExamplePricing', 'isActive', 'badgeLabel', 'availablePlacements',
+          'maxActiveCampaigns', 'maxActivePerListing', 'benefits', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == packageId &&
+        data.type in ['BOOSTED_LISTING', 'FEATURED_LISTING', 'PREMIUM_SPOTLIGHT', 'HOMEPAGE_FEATURE', 'CUSTOM_CAMPAIGN'] &&
+        nonEmptyStr(data.name, 120) &&
+        nonEmptyStr(data.description, 600) &&
+        data.priceKsh is number && data.priceKsh >= 50 && data.priceKsh <= 5000000 &&
+        data.currency == 'KES' &&
+        data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 365 &&
+        data.isExamplePricing is bool &&
+        data.isActive is bool &&
+        nonEmptyStr(data.badgeLabel, 40) &&
+        data.availablePlacements is list && data.availablePlacements.size() >= 1 && data.availablePlacements.size() <= 10 &&
+        data.maxActiveCampaigns is int && data.maxActiveCampaigns >= 1 && data.maxActiveCampaigns <= 500 &&
+        data.maxActivePerListing is int && data.maxActivePerListing >= 1 && data.maxActivePerListing <= 10 &&
+        data.benefits is list && data.benefits.size() <= 20;
+    }
+
+    match /promotionPackages/{packageId} {
+      allow get, list: if (resource.data.isActive == true) || isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(packageId) &&
+        isValidPromotionPackage(request.resource.data, packageId) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(packageId) &&
+        isValidPromotionPackage(request.resource.data, packageId) &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(packageId);
+    }
+
+    function isValidPromotionCampaign(data, campaignId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'userRole', 'listingId', 'listingTitle', 'packageId', 'packageName',
+          'packageType', 'status', 'placements', 'badgeLabel', 'amountKsh', 'currency',
+          'paymentStatus', 'remainingMs', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'userRole', 'listingId', 'listingTitle', 'packageId', 'packageName',
+          'packageType', 'status', 'placements', 'badgeLabel', 'amountKsh', 'currency',
+          'paymentStatus', 'startAt', 'endAt', 'remainingMs', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == campaignId &&
+        isValidId(data.userId) &&
+        isAuthorizedPromoterRole(data.userRole) &&
+        isValidId(data.listingId) &&
+        nonEmptyStr(data.listingTitle, 160) &&
+        isValidId(data.packageId) &&
+        nonEmptyStr(data.packageName, 120) &&
+        data.packageType in ['BOOSTED_LISTING', 'FEATURED_LISTING', 'PREMIUM_SPOTLIGHT', 'HOMEPAGE_FEATURE', 'CUSTOM_CAMPAIGN'] &&
+        data.status in [
+          'DRAFT', 'PENDING_PAYMENT', 'PAYMENT_PROCESSING', 'SCHEDULED',
+          'ACTIVE', 'PAUSED', 'EXPIRED', 'CANCELLED', 'REJECTED', 'REFUNDED'
+        ] &&
+        data.placements is list && data.placements.size() <= 10 &&
+        nonEmptyStr(data.badgeLabel, 40) &&
+        data.amountKsh is number && data.amountKsh >= 0 && data.amountKsh <= 5000000 &&
+        data.currency == 'KES' &&
+        data.paymentStatus in ['PENDING', 'PROCESSING', 'VERIFIED', 'FAILED', 'CANCELLED', 'REFUNDED'] &&
+        data.remainingMs is int && data.remainingMs >= 0;
+    }
+
+    match /promotionCampaigns/{campaignId} {
+      // Marketplace discovery can read ONLY active campaigns; owners and admins can read their full campaign records
+      allow get, list: if (resource.data.status == 'ACTIVE') ||
+        (isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin()));
+
+      // Clients may only create DRAFT/PENDING_PAYMENT drafts; ACTIVE/SCHEDULED require trusted Admin/server write
+      allow create: if isAuthenticated() &&
+        isValidId(campaignId) &&
+        isValidPromotionCampaign(request.resource.data, campaignId) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time && (
+          isAdmin() || (
+            request.resource.data.userId == request.auth.uid &&
+            request.resource.data.status in ['DRAFT', 'PENDING_PAYMENT'] &&
+            request.resource.data.paymentStatus == 'PENDING'
+          )
+        );
+
+      allow update: if isAuthenticated() &&
+        isValidId(campaignId) &&
+        isValidPromotionCampaign(request.resource.data, campaignId) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time && (
+          isAdmin() || (
+            resource.data.userId == request.auth.uid &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+            resource.data.status in ['ACTIVE', 'PAUSED', 'SCHEDULED'] &&
+            request.resource.data.status in ['PAUSED', 'CANCELLED']
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(campaignId);
+    }
+
+    match /promotionPayments/{paymentId} {
+      allow get, list: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAdmin() &&
+        isValidId(paymentId) &&
+        request.resource.data.keys().hasAll([
+          'id', 'category', 'userId', 'listingId', 'packageId', 'campaignId',
+          'provider', 'internalReference', 'amount', 'currency', 'paymentStatus', 'refundStatus', 'createdAt'
+        ]) &&
+        request.resource.data.keys().hasOnly([
+          'id', 'category', 'userId', 'listingId', 'packageId', 'campaignId',
+          'provider', 'providerReference', 'internalReference', 'amount', 'currency',
+          'paymentStatus', 'refundStatus', 'createdAt', 'verifiedAt'
+        ]) &&
+        request.resource.data.id == paymentId &&
+        request.resource.data.category == 'LISTING_PROMOTION' &&
+        request.resource.data.provider in ['mpesa', 'payhero', 'paystack', 'dpopay'] &&
+        request.resource.data.currency == 'KES' &&
+        request.resource.data.amount is number && request.resource.data.amount > 0 &&
+        request.resource.data.createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(paymentId) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.amount == resource.data.amount &&
+        request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+    }
+
+    match /promotionRefunds/{refundId} {
+      allow get, list: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update: if isAdmin() && isValidId(refundId);
+      allow delete: if false;
+    }
+
+    match /promotionAuditLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(logId) &&
+        request.resource.data.keys().hasAll(['id', 'actorId', 'actorRole', 'action', 'targetType', 'targetId', 'summary', 'createdAt']) &&
+        request.resource.data.keys().hasOnly(['id', 'actorId', 'actorRole', 'action', 'targetType', 'targetId', 'summary', 'createdAt']) &&
+        request.resource.data.id == logId &&
+        request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

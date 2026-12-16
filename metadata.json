@@ -1,0 +1,7 @@
+{
+  "name": "Roomee - Premium Student & Young Professional Housing in Kenya",
+  "description": "Smart, verified rental platform for Kenya with integrated M-Pesa, Paystack, DPO Pay, tenant portal, automated rent collection, digital lease agreements, and full property maintenance management.",
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

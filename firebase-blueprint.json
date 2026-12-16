@@ -1,0 +1,815 @@
+{
+  "entities": {
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Publicly visible non-PII profile attributes for marketplace display.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-:.]+$",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Display name shown in marketplace and chat headers."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["HUNTER", "AGENT", "LANDLORD", "TENANT", "HOST", "FINANCE_ADMIN", "SUPER_ADMIN"],
+          "maxLength": 32,
+          "description": "Primary Roomee portal role."
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["unverified", "pending", "verified", "rejected"],
+          "maxLength": 24,
+          "description": "KYC verification badge status."
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional profile avatar URL."
+        },
+        "county": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Primary Kenya county of operation."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        }
+      },
+      "required": ["uid", "displayName", "role", "verificationStatus", "createdAt", "updatedAt"]
+    },
+    "UserPrivatePii": {
+      "title": "UserPrivatePii",
+      "description": "Owner-only and admin-restricted personally identifiable contact and KYC metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-:.]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "phoneE164": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "emergencyContactPhone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "role": {
+          "type": "string",
+          "enum": ["HUNTER", "AGENT", "LANDLORD", "TENANT", "HOST", "FINANCE_ADMIN", "SUPER_ADMIN"],
+          "maxLength": 32
+        },
+        "kycStatus": {
+          "type": "string",
+          "enum": ["NOT_SUBMITTED", "PENDING_VERIFICATION", "VERIFIED", "REJECTED"],
+          "maxLength": 32
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        }
+      },
+      "required": ["uid", "email", "role", "kycStatus", "updatedAt"]
+    },
+    "PropertyListing": {
+      "title": "PropertyListing",
+      "description": "Rental property listing managed by a verified Landlord or Real Estate Agent.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-:.]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-:.]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "propertyType": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "county": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "neighborhood": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "rentMonthly": {
+          "type": "number"
+        },
+        "securityDeposit": {
+          "type": "number"
+        },
+        "bedrooms": {
+          "type": "integer"
+        },
+        "bathrooms": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["vacant", "occupied", "reserved", "draft"],
+          "maxLength": 24
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["unverified", "pending", "verified", "rejected"],
+          "maxLength": 24
+        },
+        "isPublished": {
+          "type": "boolean"
+        },
+        "amenities": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "coverImage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "ownerName",
+        "title",
+        "propertyType",
+        "county",
+        "neighborhood",
+        "address",
+        "rentMonthly",
+        "securityDeposit",
+        "bedrooms",
+        "bathrooms",
+        "status",
+        "verificationStatus",
+        "isPublished",
+        "amenities",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedSearch": {
+      "title": "SavedSearch",
+      "description": "Hunter saved search filter and alert configuration.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-:.]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-:.]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "county": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "neighborhood": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "propertyType": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "maxRent": {
+          "type": "number"
+        },
+        "minBedrooms": {
+          "type": "integer"
+        },
+        "notifyOnMatch": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        }
+      },
+      "required": ["id", "userId", "title", "county", "maxRent", "notifyOnMatch", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Encrypted masked conversation thread between Hunter and Host/Landlord/Agent.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-:.]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "participantIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        "contextType": {
+          "type": "string",
+          "enum": ["property", "viewing", "reservation"],
+          "maxLength": 24
+        },
+        "propertyId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "retentionPolicy": {
+          "type": "string",
+          "enum": ["STANDARD_90_DAYS", "INVESTIGATION_HOLD_7_YEARS"],
+          "maxLength": 40
+        },
+        "isBlocked": {
+          "type": "boolean"
+        },
+        "isReported": {
+          "type": "boolean"
+        },
+        "lastMessage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "lastMessageAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "participantIds",
+        "contextType",
+        "retentionPolicy",
+        "isBlocked",
+        "isReported",
+        "lastMessage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Immutable chat message record inside a conversation thread.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-:.]+$"
+        },
+        "conversationId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-:.]+$"
+        },
+        "participantIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        "senderId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-:.]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["hunter", "host", "landlord", "agent", "system"],
+          "maxLength": 24
+        },
+        "messageType": {
+          "type": "string",
+          "enum": ["text", "property_card", "viewing_info", "attachment", "system"],
+          "maxLength": 24
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "deliveryStatus": {
+          "type": "string",
+          "enum": ["sent", "delivered", "read"],
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "conversationId",
+        "participantIds",
+        "senderId",
+        "senderName",
+        "senderRole",
+        "messageType",
+        "text",
+        "deliveryStatus",
+        "createdAt"
+      ]
+    },
+    "KycApplication": {
+      "title": "KycApplication",
+      "description": "Account-level compliance KYC submission reviewed by Super Admin.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-:.]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-:.]+$"
+        },
+        "submitterAuthority": {
+          "type": "string",
+          "enum": ["OWNER", "LANDLORD", "LICENSED_AGENT", "PROPERTY_MANAGER", "CARETAKER"],
+          "maxLength": 32
+        },
+        "propertyType": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING_VERIFICATION", "VERIFIED", "REJECTED"],
+          "maxLength": 32
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        }
+      },
+      "required": ["id", "userId", "submitterAuthority", "propertyType", "status", "submittedAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Administrator role allowlist document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-:.]+$"
+        },
+        "grantedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "KycPortalDocumentRule": {
+      "title": "KycPortalDocumentRule",
+      "description": "Per-portal KYC document requirement rule configured exclusively by Super Admin.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-:.]+$"
+        },
+        "docKey": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 260
+        },
+        "acceptedFormats": {
+          "type": "string",
+          "enum": ["IMAGE_OR_PDF", "IMAGE_ONLY", "PDF_ONLY", "REFERENCE_ONLY"],
+          "maxLength": 24
+        },
+        "requiresReferenceNumber": {
+          "type": "boolean"
+        },
+        "requiresFileUpload": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "isBuiltIn": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "docKey",
+        "label",
+        "description",
+        "acceptedFormats",
+        "requiresReferenceNumber",
+        "requiresFileUpload",
+        "enabled",
+        "required",
+        "isBuiltIn",
+        "updatedAt"
+      ]
+    },
+    "KycPortalPolicy": {
+      "title": "KycPortalPolicy",
+      "description": "Super Admin KYC toggle and required document rules for a specific portal role.",
+      "type": "object",
+      "properties": {
+        "portal": {
+          "type": "string",
+          "enum": ["LANDLORD", "AGENT", "HOST", "TENANT", "HUNTER"],
+          "maxLength": 24
+        },
+        "portalLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "kycEnabled": {
+          "type": "boolean"
+        },
+        "documents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/entities/KycPortalDocumentRule"
+          }
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 120
+        }
+      },
+      "required": ["portal", "portalLabel", "description", "kycEnabled", "documents", "updatedAt"]
+    },
+    "PromotionPackage": {
+      "title": "PromotionPackage",
+      "description": "Admin-configurable Paid Listing Promotion package with KSh pricing, duration, placements, and eligibility.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-:.]+$" },
+        "type": {
+          "type": "string",
+          "enum": ["BOOSTED_LISTING", "FEATURED_LISTING", "PREMIUM_SPOTLIGHT", "HOMEPAGE_FEATURE", "CUSTOM_CAMPAIGN"],
+          "maxLength": 40
+        },
+        "name": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 600 },
+        "priceKsh": { "type": "number" },
+        "currency": { "type": "string", "enum": ["KES"], "maxLength": 8 },
+        "durationDays": { "type": "integer" },
+        "isExamplePricing": { "type": "boolean" },
+        "isActive": { "type": "boolean" },
+        "badgeLabel": { "type": "string", "maxLength": 40 },
+        "availablePlacements": {
+          "type": "array",
+          "items": { "type": "string", "maxLength": 48 }
+        },
+        "maxActiveCampaigns": { "type": "integer" },
+        "maxActivePerListing": { "type": "integer" },
+        "benefits": {
+          "type": "array",
+          "items": { "type": "string", "maxLength": 180 }
+        },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": [
+        "id",
+        "type",
+        "name",
+        "description",
+        "priceKsh",
+        "currency",
+        "durationDays",
+        "isExamplePricing",
+        "isActive",
+        "badgeLabel",
+        "availablePlacements",
+        "maxActiveCampaigns",
+        "maxActivePerListing",
+        "benefits",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PromotionCampaign": {
+      "title": "PromotionCampaign",
+      "description": "Paid promotional advertising campaign owned by an authorized Landlord, Owner, Agent, or Property Manager.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-:.]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-:.]+$" },
+        "userRole": { "type": "string", "enum": ["LANDLORD", "AGENT", "PROPERTY_MANAGER", "SUPER_ADMIN"], "maxLength": 32 },
+        "listingId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-:.]+$" },
+        "listingTitle": { "type": "string", "maxLength": 160 },
+        "packageId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-:.]+$" },
+        "packageName": { "type": "string", "maxLength": 120 },
+        "packageType": {
+          "type": "string",
+          "enum": ["BOOSTED_LISTING", "FEATURED_LISTING", "PREMIUM_SPOTLIGHT", "HOMEPAGE_FEATURE", "CUSTOM_CAMPAIGN"],
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "DRAFT",
+            "PENDING_PAYMENT",
+            "PAYMENT_PROCESSING",
+            "SCHEDULED",
+            "ACTIVE",
+            "PAUSED",
+            "EXPIRED",
+            "CANCELLED",
+            "REJECTED",
+            "REFUNDED"
+          ],
+          "maxLength": 32
+        },
+        "placements": {
+          "type": "array",
+          "items": { "type": "string", "maxLength": 48 }
+        },
+        "badgeLabel": { "type": "string", "maxLength": 40 },
+        "amountKsh": { "type": "number" },
+        "currency": { "type": "string", "enum": ["KES"], "maxLength": 8 },
+        "paymentStatus": { "type": "string", "enum": ["PENDING", "PROCESSING", "VERIFIED", "FAILED", "CANCELLED", "REFUNDED"], "maxLength": 24 },
+        "startAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "endAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "remainingMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": [
+        "id",
+        "userId",
+        "userRole",
+        "listingId",
+        "listingTitle",
+        "packageId",
+        "packageName",
+        "packageType",
+        "status",
+        "placements",
+        "badgeLabel",
+        "amountKsh",
+        "currency",
+        "paymentStatus",
+        "remainingMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PromotionPayment": {
+      "title": "PromotionPayment",
+      "description": "Immutable LISTING_PROMOTION payment ledger record separated from rent, deposits, sales, and host earnings.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-:.]+$" },
+        "category": { "type": "string", "enum": ["LISTING_PROMOTION"], "maxLength": 32 },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-:.]+$" },
+        "listingId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-:.]+$" },
+        "packageId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-:.]+$" },
+        "campaignId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-:.]+$" },
+        "provider": { "type": "string", "enum": ["mpesa", "payhero", "paystack", "dpopay"], "maxLength": 24 },
+        "providerReference": { "type": "string", "maxLength": 128 },
+        "internalReference": { "type": "string", "maxLength": 128 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["KES"], "maxLength": 8 },
+        "paymentStatus": { "type": "string", "enum": ["PENDING", "PROCESSING", "VERIFIED", "FAILED", "CANCELLED", "REFUNDED"], "maxLength": 24 },
+        "refundStatus": { "type": "string", "enum": ["NONE", "REQUESTED", "APPROVED", "PROCESSED", "REJECTED"], "maxLength": 24 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "verifiedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": [
+        "id",
+        "category",
+        "userId",
+        "listingId",
+        "packageId",
+        "campaignId",
+        "provider",
+        "internalReference",
+        "amount",
+        "currency",
+        "paymentStatus",
+        "refundStatus",
+        "createdAt"
+      ]
+    },
+    "PromotionRefund": {
+      "title": "PromotionRefund",
+      "description": "Server-processed refund record for cancelled or admin-rejected promotion campaigns.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-:.]+$" },
+        "campaignId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-:.]+$" },
+        "paymentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-:.]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-:.]+$" },
+        "amountKsh": { "type": "number" },
+        "currency": { "type": "string", "enum": ["KES"], "maxLength": 8 },
+        "status": { "type": "string", "enum": ["REQUESTED", "APPROVED", "PROCESSED", "REJECTED"], "maxLength": 24 },
+        "reason": { "type": "string", "maxLength": 500 },
+        "processedBy": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["id", "campaignId", "paymentId", "userId", "amountKsh", "currency", "status", "reason", "createdAt"]
+    },
+    "PromotionAuditLog": {
+      "title": "PromotionAuditLog",
+      "description": "Immutable admin and system audit trail for promotion pricing, moderation, and financial actions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-:.]+$" },
+        "actorId": { "type": "string", "maxLength": 128 },
+        "actorRole": { "type": "string", "maxLength": 32 },
+        "action": { "type": "string", "maxLength": 80 },
+        "targetType": { "type": "string", "enum": ["PACKAGE", "SETTINGS", "CAMPAIGN", "PAYMENT", "REFUND"], "maxLength": 24 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["id", "actorId", "actorRole", "action", "targetType", "targetId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublic" },
+      "description": "Public non-PII user display profiles keyed by Firebase UID."
+    },
+    "/users/{userId}/private/{profileId}": {
+      "schema": { "$ref": "#/entities/UserPrivatePii" },
+      "description": "Owner-only private PII subcollection (email, phone, KYC status)."
+    },
+    "/properties/{propertyId}": {
+      "schema": { "$ref": "#/entities/PropertyListing" },
+      "description": "Verified published property listings and owner draft inventory."
+    },
+    "/savedSearches/{searchId}": {
+      "schema": { "$ref": "#/entities/SavedSearch" },
+      "description": "User-owned saved rental property searches and alert toggles."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Participant-scoped secure messaging conversations with safety hold flags."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Immutable conversation messages readable only by thread participants or admins."
+    },
+    "/kycApplications/{applicationId}": {
+      "schema": { "$ref": "#/entities/KycApplication" },
+      "description": "Host/Landlord/Agent compliance verification submissions."
+    },
+    "/kycPolicies/{portalId}": {
+      "schema": { "$ref": "#/entities/KycPortalPolicy" },
+      "description": "Super Admin per-portal KYC enable/disable policy and required document rules."
+    },
+    "/promotionPackages/{packageId}": {
+      "schema": { "$ref": "#/entities/PromotionPackage" },
+      "description": "Admin-configured paid listing promotion packages."
+    },
+    "/promotionCampaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/PromotionCampaign" },
+      "description": "Paid listing promotion campaigns owned by landlords, agents, and property managers."
+    },
+    "/promotionPayments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PromotionPayment" },
+      "description": "Dedicated LISTING_PROMOTION payment ledger separated from property rent, sales, and deposits."
+    },
+    "/promotionRefunds/{refundId}": {
+      "schema": { "$ref": "#/entities/PromotionRefund" },
+      "description": "Refund records for cancelled or rejected promotion campaigns."
+    },
+    "/promotionAuditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/PromotionAuditLog" },
+      "description": "Immutable promotion governance audit trail readable only by Admins."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin authorization allowlist."
+    }
+  }
+}

@@ -1,0 +1,369 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --color-brand-primary: #0F766E;
+  --color-brand-primary-light: #0F766E;
+  --color-brand-primary-dark: #115E59;
+  --color-brand-accent: #14B8A6;
+  --color-surface-light: #FFFFFF;
+  --color-surface-dark: #101B2D;
+  --animate-fade-in: roomee-fade-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-scale-in: roomee-scale-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-scale-up: roomee-scale-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-slide-up: roomee-slide-up 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-slide-down: roomee-slide-down 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-slide-left: roomee-slide-left 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-bounce-short: roomee-bounce-short 450ms cubic-bezier(0.16, 1, 0.3, 1) 1;
+  --animate-shake: roomee-shake 360ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    letter-spacing: normal;
+  }
+
+  body {
+    @apply bg-[#F4F7FB] text-[#0F172A] dark:bg-[#0B1220] dark:text-[#F8FAFC] transition-colors duration-200;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    letter-spacing: -0.015em;
+  }
+}
+
+/* ROOMEE Glassmorphism Surface & Ambient Backdrop System */
+.roomee-ambient-canvas {
+  background-color: #f4f7fb;
+  background-image:
+    radial-gradient(at 8% 4%, rgba(20, 184, 166, 0.14) 0px, transparent 42%),
+    radial-gradient(at 92% 10%, rgba(15, 118, 110, 0.11) 0px, transparent 40%),
+    radial-gradient(at 78% 92%, rgba(14, 165, 233, 0.08) 0px, transparent 44%);
+}
+
+.dark .roomee-ambient-canvas {
+  background-color: #0b1220;
+  background-image:
+    radial-gradient(at 10% 4%, rgba(20, 184, 166, 0.18) 0px, transparent 44%),
+    radial-gradient(at 90% 8%, rgba(15, 118, 110, 0.16) 0px, transparent 42%),
+    radial-gradient(at 50% 96%, rgba(16, 27, 45, 0.92) 0px, transparent 58%);
+}
+
+.roomee-glass-panel {
+  @apply bg-white/80 dark:bg-[#101B2D]/78 backdrop-blur-md border border-slate-200/80 dark:border-white/12 shadow-[0_8px_30px_rgb(15,23,42,0.06)] dark:shadow-[0_12px_36px_rgb(2,6,23,0.45)];
+}
+
+.roomee-glass-card {
+  @apply bg-white/82 dark:bg-[#101B2D]/75 backdrop-blur-md border border-slate-200/80 dark:border-white/10 shadow-[0_6px_24px_rgb(15,23,42,0.05)] dark:shadow-[0_10px_28px_rgb(2,6,23,0.4)] transition-all duration-200;
+}
+
+.roomee-glass-card-hover {
+  @apply hover:bg-white/95 dark:hover:bg-[#14233A]/85 hover:border-teal-500/35 dark:hover:border-teal-400/30 hover:shadow-[0_12px_30px_rgb(15,118,110,0.09)] dark:hover:shadow-[0_14px_34px_rgb(2,6,23,0.55)];
+}
+
+.roomee-listing-card-hover {
+  transition:
+    transform 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 220ms ease,
+    background-color 220ms ease;
+  will-change: transform;
+}
+
+.roomee-listing-card-hover:hover {
+  transform: translateY(-4px);
+  box-shadow:
+    0 18px 38px -10px rgb(15 118 110 / 0.16),
+    0 8px 18px -6px rgb(15 23 42 / 0.08);
+}
+
+.dark .roomee-listing-card-hover:hover {
+  box-shadow:
+    0 22px 44px -12px rgb(0 0 0 / 0.65),
+    0 8px 20px -6px rgb(20 184 166 / 0.16);
+}
+
+.roomee-listing-card-hover:active {
+  transform: translateY(-1px) scale(0.992);
+}
+
+.roomee-card-img-zoom {
+  transition: transform 380ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.group:hover .roomee-card-img-zoom,
+.roomee-listing-card-hover:hover .roomee-card-img-zoom {
+  transform: scale(1.06);
+}
+
+.roomee-glass-nav {
+  @apply bg-white/82 dark:bg-[#0B1220]/82 backdrop-blur-lg border-slate-200/80 dark:border-white/10;
+}
+
+.roomee-glass-modal {
+  @apply bg-white/92 dark:bg-[#101B2D]/90 backdrop-blur-xl border border-slate-200/85 dark:border-white/14 shadow-[0_24px_60px_rgb(2,6,23,0.22)] dark:shadow-[0_24px_64px_rgb(0,0,0,0.65)];
+}
+
+.roomee-glass-input {
+  @apply bg-white/92 dark:bg-[#0B1220]/75 border border-slate-200/90 dark:border-white/12 text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:bg-white dark:focus:bg-[#0F192B] focus:border-teal-500/70 dark:focus:border-teal-400/70 focus:ring-2 focus:ring-teal-500/25 focus:outline-none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes roomee-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.roomee-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: rgb(226 232 240 / 0.85);
+}
+
+.dark .roomee-skeleton {
+  background-color: rgb(30 41 59 / 0.85);
+}
+
+.roomee-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(255 255 255 / 0.55) 50%,
+    transparent 100%
+  );
+  animation: roomee-shimmer 1.45s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.dark .roomee-skeleton::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(148 163 184 / 0.14) 50%,
+    transparent 100%
+  );
+}
+
+@keyframes roomee-fade-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes roomee-scale-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.95) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes roomee-slide-up {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes roomee-slide-down {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes roomee-slide-left {
+  0% {
+    opacity: 0;
+    transform: translateX(22px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes roomee-bounce-short {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes roomee-shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20%, 60% {
+    transform: translateX(-4px);
+  }
+  40%, 80% {
+    transform: translateX(4px);
+  }
+}
+
+@layer components {
+  /* Smooth backdrop fade-in and dialog scale-in defaults for all modal overlays */
+  .fixed.inset-0.justify-center:not(.roomee-ambient-canvas) {
+    animation: var(--animate-fade-in);
+  }
+
+  .fixed.inset-0.justify-center:not(.roomee-ambient-canvas) > :first-child {
+    animation: var(--animate-scale-in);
+    transform-origin: center center;
+  }
+
+  .fixed.inset-0.justify-end {
+    animation: var(--animate-fade-in);
+  }
+
+  .fixed.inset-0.justify-end > :first-child {
+    animation: var(--animate-slide-left);
+  }
+}
+
+@layer utilities {
+  .animate-in.fade-in {
+    animation: var(--animate-fade-in);
+  }
+
+  .animate-in.fade-in.zoom-in-95,
+  .animate-in.zoom-in-95 {
+    animation: var(--animate-scale-in);
+  }
+
+  .animate-in.fade-in.slide-in-from-top-2,
+  .animate-in.fade-in.slide-in-from-top-3 {
+    animation: var(--animate-slide-down);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roomee-skeleton::after {
+    animation: none;
+    display: none;
+  }
+  .roomee-listing-card-hover,
+  .roomee-card-img-zoom {
+    transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+    will-change: auto;
+  }
+  .roomee-listing-card-hover:hover,
+  .roomee-listing-card-hover:active,
+  .group:hover .roomee-card-img-zoom,
+  .roomee-listing-card-hover:hover .roomee-card-img-zoom {
+    transform: none;
+  }
+  .animate-fade-in,
+  .animate-scale-in,
+  .animate-scale-up,
+  .animate-slide-up,
+  .animate-slide-down,
+  .animate-slide-left,
+  .animate-in,
+  .animate-bounce-short,
+  .animate-shake,
+  .fixed.inset-0.justify-center:not(.roomee-ambient-canvas),
+  .fixed.inset-0.justify-center:not(.roomee-ambient-canvas) > :first-child,
+  .fixed.inset-0.justify-end,
+  .fixed.inset-0.justify-end > :first-child {
+    animation: none !important;
+  }
+}
+
+@media print {
+  body.roomee-printing-receipt * {
+    visibility: hidden !important;
+  }
+  body.roomee-printing-receipt .roomee-print-receipt-area,
+  body.roomee-printing-receipt .roomee-print-receipt-area * {
+    visibility: visible !important;
+  }
+  body.roomee-printing-receipt .roomee-print-receipt-area {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 16px !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    border: none !important;
+    z-index: 99999 !important;
+  }
+  body.roomee-printing-receipt .roomee-no-print {
+    display: none !important;
+  }
+
+  body.roomee-printing-lease > *:not(.roomee-lease-print-portal) {
+    display: none !important;
+  }
+  body.roomee-printing-lease .roomee-lease-print-portal {
+    animation: none !important;
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  body.roomee-printing-lease .roomee-lease-print-portal .roomee-no-print {
+    display: none !important;
+  }
+  body.roomee-printing-lease .roomee-lease-sheet {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 8mm 10mm !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+}
