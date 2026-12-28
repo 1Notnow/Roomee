@@ -1,6 +1,6 @@
-import { Router, Request, Response } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { authService } from './authService.ts';
-import { reviewsService, VerifiedReviewActor } from './reviewsService.ts';
+import { reviewsService, type VerifiedReviewActor } from './reviewsService.ts';
 
 export const reviewsRoutes = Router();
 

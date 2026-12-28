@@ -1,6 +1,6 @@
-import { Router, Request, Response } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { hostDispatchEngine } from './hostDispatchEngine.ts';
-import { viewingStateMachine, STATE_TRANSITION_RULES, ViewingStatus, ActorRole } from './viewingStateMachine.ts';
+import { viewingStateMachine, STATE_TRANSITION_RULES, type ViewingStatus, type ActorRole } from './viewingStateMachine.ts';
 import { cancellationReliabilityService } from './cancellationReliabilityService.ts';
 import {
   getUnitStatus,

@@ -20,7 +20,7 @@ import type {
   PromotionRefundRecord,
   RegisteredListingSummary,
 } from '../types/promotion.ts';
-import { financeRepository, GatewayProvider, TransactionRecord } from './financeDb.ts';
+import { financeRepository, type GatewayProvider, type TransactionRecord } from './financeDb.ts';
 import { PaymentGatewayService } from './paymentGateways.ts';
 import { realtimeHub } from './realtimeHub.ts';
 import { MOCK_PROPERTIES } from '../data/mockData.ts';

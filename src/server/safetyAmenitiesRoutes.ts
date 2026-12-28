@@ -1,5 +1,5 @@
-import { Router, Request, Response } from 'express';
-import {
+import { Router, type Request, type Response } from 'express';
+import type {
   GroundingSourceLink,
   SafetyAmenityCategory,
   SafetyAmenityPin,

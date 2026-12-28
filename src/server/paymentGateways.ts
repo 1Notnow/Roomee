@@ -1,4 +1,4 @@
-import { financeRepository, GatewayProvider, PaymentPurpose, GatewayConfig } from './financeDb.ts';
+import { financeRepository, type GatewayProvider, type PaymentPurpose, type GatewayConfig } from './financeDb.ts';
 import { PaystackPaymentAdapter } from './paystackPaymentAdapter.ts';
 import { DpoPaymentAdapter } from './dpoPaymentAdapter.ts';
 import { PayheroPaymentAdapter } from './payheroPaymentAdapter.ts';

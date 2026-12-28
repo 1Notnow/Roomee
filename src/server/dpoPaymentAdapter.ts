@@ -1,4 +1,4 @@
-import { financeRepository, GatewayConfig, PaymentPurpose } from './financeDb.ts';
+import { financeRepository, type GatewayConfig, type PaymentPurpose } from './financeDb.ts';
 
 export class DpoPaymentAdapter {
   static async createToken(

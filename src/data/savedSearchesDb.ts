@@ -7,7 +7,7 @@
 
 import { notificationService } from '../services/notificationService.ts';
 import { authClient } from '../services/authClient.ts';
-import { Property } from '../types/index.ts';
+import type { Property } from '../types/index.ts';
 
 export type AvailabilityRequirement =
   | 'VACANT_NOW'

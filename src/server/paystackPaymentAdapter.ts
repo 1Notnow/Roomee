@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { financeRepository, GatewayConfig, TransactionRecord } from './financeDb.ts';
+import { financeRepository, type GatewayConfig, type TransactionRecord } from './financeDb.ts';
 
 export class PaystackPaymentAdapter {
   static async initializePayment(

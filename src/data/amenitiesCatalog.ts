@@ -1,4 +1,4 @@
-import { AmenityCategory, AmenityItem } from '../types/landlord.ts';
+import type { AmenityCategory, AmenityItem } from '../types/landlord.ts';
 
 export interface AmenityCategoryMeta {
   key: AmenityCategory;

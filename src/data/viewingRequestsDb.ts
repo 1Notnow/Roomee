@@ -53,6 +53,10 @@ export interface ViewingRequestRecord {
   userId: string;
   userName: string;
   userPhone: string;
+  viewingMode?: 'escorted' | 'smart_lock' | 'virtual_tour';
+  virtualPlatform?: 'roomee_video' | 'whatsapp_video' | 'google_meet' | 'zoom';
+  virtualJoinUrl?: string;
+  virtualFocusTopics?: string[];
 }
 
 const STORAGE_KEY = 'roomee_viewing_requests_v2';
@@ -236,7 +240,9 @@ export const ViewingRequestDb = {
     hostName: string;
     hostPhone?: string;
     hostType?: HostType;
-    viewingMode?: 'escorted' | 'smart_lock';
+    viewingMode?: 'escorted' | 'smart_lock' | 'virtual_tour';
+    virtualPlatform?: 'roomee_video' | 'whatsapp_video' | 'google_meet' | 'zoom';
+    virtualFocusTopics?: string[];
     notes?: string;
   }): ViewingRequestRecord {
     if (memoryStore.length === 0) {
@@ -246,6 +252,19 @@ export const ViewingRequestDb = {
     const scheduledLabel = `${payload.dateLabel} • ${payload.timeSlot}`;
     const generatedPin = String(Math.floor(1000 + Math.random() * 9000));
     const nowIso = new Date().toISOString();
+    const isVirtual = payload.viewingMode === 'virtual_tour';
+    const platformLabel =
+      payload.virtualPlatform === 'whatsapp_video'
+        ? 'WhatsApp Video'
+        : payload.virtualPlatform === 'google_meet'
+        ? 'Google Meet'
+        : payload.virtualPlatform === 'zoom'
+        ? 'Zoom Video'
+        : 'Roomee Live HD';
+    const roomSlug = `${payload.property.id}-${Date.now().toString(36)}`.replace(/[^a-zA-Z0-9-]/g, '');
+    const virtualJoinUrl = isVirtual
+      ? `https://roomee.co.ke/virtual-tour/${roomSlug}?pin=${generatedPin}`
+      : undefined;
 
     const newRecord: ViewingRequestRecord = {
       id: `vr_cal_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
@@ -258,7 +277,7 @@ export const ViewingRequestDb = {
       propertyImage:
         payload.property.images[0] || '/src/assets/images/scandi_studio_apartment_1791131381057.jpg',
       rentMonthly: payload.property.rentMonthly,
-      viewingFee: 100,
+      viewingFee: isVirtual ? 0 : 100,
       status: 'CONFIRMED',
       scheduledTime: scheduledLabel,
       hostType: payload.hostType || 'Caretaker',
@@ -268,12 +287,19 @@ export const ViewingRequestDb = {
       hostRating: 4.97,
       distanceKm: payload.property.distanceKm || 0.8,
       approxTravelTimeMins: payload.property.distanceMins || 4,
-      viewingAvailability: `Booked slot: ${payload.dateIso} ${payload.timeSlot}`,
-      authorizedPartyExplanation:
-        payload.viewingMode === 'smart_lock'
-          ? `Pre-authorized smart lock viewing scheduled by ${payload.hostName}.${payload.notes ? ` Note: ${payload.notes}` : ''}`
-          : `Confirmed escorted viewing booked with ${payload.hostName}.${payload.notes ? ` Note: ${payload.notes}` : ''}`,
+      viewingAvailability: isVirtual
+        ? `Live Virtual Tour (${platformLabel}): ${payload.dateIso} ${payload.timeSlot}`
+        : `Booked slot: ${payload.dateIso} ${payload.timeSlot}`,
+      authorizedPartyExplanation: isVirtual
+        ? `Live ${platformLabel} walkthrough confirmed with ${payload.hostName} on-site.${payload.notes ? ` Focus: ${payload.notes}` : ''}`
+        : payload.viewingMode === 'smart_lock'
+        ? `Pre-authorized smart lock viewing scheduled by ${payload.hostName}.${payload.notes ? ` Note: ${payload.notes}` : ''}`
+        : `Confirmed escorted viewing booked with ${payload.hostName}.${payload.notes ? ` Note: ${payload.notes}` : ''}`,
       viewingPin: generatedPin,
+      viewingMode: payload.viewingMode || 'escorted',
+      virtualPlatform: payload.virtualPlatform,
+      virtualJoinUrl,
+      virtualFocusTopics: payload.virtualFocusTopics,
       createdAt: nowIso,
       updatedAt: nowIso,
       userId: `usr_cal_${Date.now()}`,

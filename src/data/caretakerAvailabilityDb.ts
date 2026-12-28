@@ -23,7 +23,10 @@ export interface CalendarSlotBooking {
   hunterName: string;
   hunterPhone: string;
   caretakerName?: string;
-  viewingMode: 'escorted' | 'smart_lock';
+  viewingMode: 'escorted' | 'smart_lock' | 'virtual_tour';
+  virtualPlatform?: 'roomee_video' | 'whatsapp_video' | 'google_meet' | 'zoom';
+  virtualJoinUrl?: string;
+  virtualFocusTopics?: string[];
   status: 'CONFIRMED' | 'CHECKED_IN' | 'CANCELLED';
   viewingPin: string;
   notes?: string;
@@ -302,7 +305,9 @@ export const CaretakerAvailabilityDb = {
     hostName: string;
     hostPhone?: string;
     hostType?: HostType;
-    viewingMode?: 'escorted' | 'smart_lock';
+    viewingMode?: 'escorted' | 'smart_lock' | 'virtual_tour';
+    virtualPlatform?: 'roomee_video' | 'whatsapp_video' | 'google_meet' | 'zoom';
+    virtualFocusTopics?: string[];
     notes?: string;
   }): {
     success: boolean;
@@ -341,6 +346,8 @@ export const CaretakerAvailabilityDb = {
       hostPhone: payload.hostPhone,
       hostType: payload.hostType || 'Caretaker',
       viewingMode: payload.viewingMode || 'escorted',
+      virtualPlatform: payload.virtualPlatform,
+      virtualFocusTopics: payload.virtualFocusTopics,
       notes: payload.notes?.trim() || undefined,
     });
 
@@ -357,6 +364,9 @@ export const CaretakerAvailabilityDb = {
       hunterPhone: payload.hunterPhone.trim(),
       caretakerName: payload.hostName,
       viewingMode: payload.viewingMode || 'escorted',
+      virtualPlatform: payload.virtualPlatform,
+      virtualJoinUrl: record.virtualJoinUrl,
+      virtualFocusTopics: payload.virtualFocusTopics,
       status: 'CONFIRMED',
       viewingPin: record.viewingPin || '4827',
       notes: payload.notes?.trim() || undefined,

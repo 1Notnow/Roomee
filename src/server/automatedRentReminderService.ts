@@ -1,5 +1,5 @@
-import { financeRepository, RentReminderRecord, TransactionRecord } from './financeDb.ts';
-import { smsServiceManager, SmsAlertDispatchRecord } from './smsServiceManager.ts';
+import { financeRepository, type RentReminderRecord, type TransactionRecord } from './financeDb.ts';
+import { smsServiceManager, type SmsAlertDispatchRecord } from './smsServiceManager.ts';
 import { authService } from './authService.ts';
 import { realtimeHub, RealtimeEvents } from './realtimeHub.ts';
 

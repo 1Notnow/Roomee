@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { realtimeHub, RealtimeEvents } from './realtimeHub.ts';
-import { viewingStateMachine, ViewingStatuses, ViewingStatus } from './viewingStateMachine.ts';
+import { viewingStateMachine, ViewingStatuses, type ViewingStatus } from './viewingStateMachine.ts';
 import { hostDispatchEngine } from './hostDispatchEngine.ts';
 
 /**

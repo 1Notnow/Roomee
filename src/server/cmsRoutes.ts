@@ -1,8 +1,8 @@
-import { Router, Request, Response } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { authService } from './authService.ts';
 import { cmsContentService } from './cmsContentService.ts';
 import { financeRepository } from './financeDb.ts';
-import { CmsPageKey, RefundRequestStatus } from '../types/cms.ts';
+import type { CmsPageKey, RefundRequestStatus } from '../types/cms.ts';
 
 export const cmsRoutes = Router();
 

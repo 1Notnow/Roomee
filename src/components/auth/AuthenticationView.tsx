@@ -5,7 +5,6 @@ import { PhoneInput } from '../common/PhoneInput.tsx';
 import {
   authClient,
   AuthSessionUser,
-  RoleDirectoryInfo,
 } from '../../services/authClient.ts';
 import {
   webauthnClient,
@@ -28,7 +27,6 @@ import {
   Building2,
   User,
   Briefcase,
-  Landmark,
   Eye,
   EyeOff,
   Mail,
@@ -37,6 +35,7 @@ import {
   Fingerprint,
   ScanFace,
   Trash2,
+  Landmark,
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext.tsx';
 import { useFirebase } from '../../context/FirebaseContext.tsx';
@@ -60,58 +59,63 @@ interface AuthenticationViewProps {
   onClose?: () => void;
 }
 
-const FALLBACK_ROLES: RoleDirectoryInfo[] = [
+interface RoleOptionInfo {
+  role: string;
+  title: string;
+  shortTitle: string;
+  description: string;
+  isStaffRole?: boolean;
+}
+
+const PUBLIC_ACCOUNT_ROLES: RoleOptionInfo[] = [
   {
     role: 'HUNTER',
     title: 'Hunter',
-    portalCategory: 'MARKETPLACE',
-    description: 'Browse verified listings, 360° tours, market insights, and instant viewing bookings.',
-    accountEmail: 'mohammed.k@roomee.co.ke',
-    phoneHint: '+254712345678',
-    hasPasswordSet: false,
-    isStaffRole: false,
+    shortTitle: 'Hunter',
+    description: 'Browse verified listings, 3D floor plans, and book live or in-person tours.',
   },
   {
     role: 'AGENT',
     title: 'Real Estate Agent',
-    portalCategory: 'MARKETPLACE',
-    description: 'Manage agency portfolio, client leads, property viewings, and commissions.',
-    accountEmail: 'sarah.wambui@primehomes.co.ke',
-    phoneHint: '+254733445512',
-    hasPasswordSet: false,
-    isStaffRole: false,
+    shortTitle: 'Agent',
+    description: 'Manage property listings, client inquiries, and viewing schedules.',
   },
   {
     role: 'LANDLORD',
     title: 'Landlord / Owner',
-    portalCategory: 'MARKETPLACE',
-    description: 'List properties, manage units, issue leases, and receive rent disbursements.',
-    accountEmail: 'peter@sunriseproperties.co.ke',
-    phoneHint: '+254722112233',
-    hasPasswordSet: false,
-    isStaffRole: false,
-  },
-  {
-    role: 'FINANCE_ADMIN',
-    title: 'Finance Controller',
-    portalCategory: 'ADMINISTRATION',
-    description: 'Audit multi-gateway payouts, ledger reconciliations, and landlord settlements.',
-    accountEmail: 'finance@roomee.co.ke',
-    phoneHint: '+254700000002',
-    hasPasswordSet: false,
-    isStaffRole: true,
-  },
-  {
-    role: 'SUPER_ADMIN',
-    title: 'Super Admin',
-    portalCategory: 'ADMINISTRATION',
-    description: 'Full platform governance, KYC document policies, CMS pages, and RBAC security.',
-    accountEmail: 'admin@roomee.co.ke',
-    phoneHint: '+254700000001',
-    hasPasswordSet: false,
-    isStaffRole: true,
+    shortTitle: 'Landlord',
+    description: 'List properties, verify vacancy, and receive automated rent settlements.',
   },
 ];
+
+const EXTRA_DIRECT_ROLE_META: Record<string, RoleOptionInfo> = {
+  TENANT: {
+    role: 'TENANT',
+    title: 'Tenant',
+    shortTitle: 'Tenant',
+    description: 'Pay rent with escrow protection and access digital lease documents.',
+  },
+  CARETAKER: {
+    role: 'CARETAKER',
+    title: 'Caretaker',
+    shortTitle: 'Caretaker',
+    description: 'Coordinate scheduled property tours and manage check-in arrivals.',
+  },
+  FINANCE_ADMIN: {
+    role: 'FINANCE_ADMIN',
+    title: 'Finance Controller',
+    shortTitle: 'Finance',
+    description: 'Authorized finance operations sign-in.',
+    isStaffRole: true,
+  },
+  SUPER_ADMIN: {
+    role: 'SUPER_ADMIN',
+    title: 'Administrator',
+    shortTitle: 'Admin',
+    description: 'Authorized platform administration sign-in.',
+    isStaffRole: true,
+  },
+};
 
 const getRoleIcon = (role: string) => {
   switch (role) {
@@ -157,19 +161,20 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
   const { signInWithGoogle, isSigningIn: isGoogleSigningIn } = useFirebase();
   const { cms, openPublicPage } = useCmsContent();
 
-  const [roleDirectories, setRoleDirectories] = useState<RoleDirectoryInfo[]>(FALLBACK_ROLES);
   const [selectedPortalRole, setSelectedPortalRole] = useState<string>(() => {
     const upper = initialRole ? initialRole.toUpperCase() : 'HUNTER';
     const normalized = upper === 'ADMIN' ? 'SUPER_ADMIN' : upper;
-    return ['HUNTER', 'AGENT', 'LANDLORD', 'FINANCE_ADMIN', 'SUPER_ADMIN'].includes(normalized)
+    return [
+      'HUNTER',
+      'TENANT',
+      'AGENT',
+      'LANDLORD',
+      'CARETAKER',
+      'FINANCE_ADMIN',
+      'SUPER_ADMIN',
+    ].includes(normalized)
       ? normalized
       : 'HUNTER';
-  });
-  const [portalCategoryTab, setPortalCategoryTab] = useState<'MARKETPLACE' | 'ADMINISTRATION'>(() => {
-    const upper = initialRole ? initialRole.toUpperCase() : '';
-    return upper === 'ADMIN' || upper === 'SUPER_ADMIN' || upper === 'FINANCE_ADMIN'
-      ? 'ADMINISTRATION'
-      : 'MARKETPLACE';
   });
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [authMethod, setAuthMethod] = useState<'password' | 'otp' | 'biometrics'>('password');
@@ -187,10 +192,9 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
       : 'credentials'
   );
 
-  // Password / Claim Credential fields
+  // Password login state
   const [identifier, setIdentifier] = useState<string>('');
   const [password, setPassword] = useState<string>('');
-  const [confirmPassword, setConfirmPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
 
   // Phone OTP / Registration fields
@@ -256,24 +260,7 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [legalModalType, setLegalModalType] = useState<'terms' | 'privacy' | null>(null);
 
-  const loadRoles = async () => {
-    try {
-      const data = await authClient.getRoleDirectories();
-      if (data.success && Array.isArray(data.roles) && data.roles.length > 0) {
-        const scoped = data.roles.filter((r: RoleDirectoryInfo) =>
-          ['HUNTER', 'AGENT', 'LANDLORD', 'FINANCE_ADMIN', 'SUPER_ADMIN'].includes(r.role)
-        );
-        if (scoped.length > 0) {
-          setRoleDirectories(scoped);
-        }
-      }
-    } catch {
-      // Keep fallback role structure if server is temporarily unavailable
-    }
-  };
-
   useEffect(() => {
-    loadRoles();
     webauthnClient.checkBiometricSupport().then(setBiometricSupport).catch(() => {});
   }, []);
 
@@ -281,16 +268,16 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
     setEnrolledPasskeys(webauthnClient.getLocalBiometricPasskeys(selectedPortalRole));
   }, [selectedPortalRole]);
 
-  const activeDirectory =
-    roleDirectories.find((r) => r.role === selectedPortalRole) || roleDirectories[0];
+  const activeDirectory: RoleOptionInfo =
+    PUBLIC_ACCOUNT_ROLES.find((r) => r.role === selectedPortalRole) ||
+    EXTRA_DIRECT_ROLE_META[selectedPortalRole] ||
+    PUBLIC_ACCOUNT_ROLES[0];
 
-  // Keep identifier cleanly aligned when switching roles without leaking another role's credentials
   useEffect(() => {
     setErrorMessage(null);
     setSuccessBanner(null);
     setNeedsEmailVerificationPrompt(null);
     setPassword('');
-    setConfirmPassword('');
     if (
       !initialResetToken &&
       !initialVerifyEmailToken &&
@@ -305,17 +292,10 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
     setResetOtpCode('');
     setOtpDigits(['', '', '', '', '', '']);
     setSandboxOtpHint(null);
-    if (activeDirectory) {
-      setIdentifier(activeDirectory.accountEmail);
-      setResetEmail(activeDirectory.accountEmail);
-      if (mode === 'login') {
-        setPhoneValue(activeDirectory.phoneHint);
-      }
-      if (activeDirectory.isStaffRole && mode === 'register') {
-        setMode('login');
-      }
+    if (activeDirectory.isStaffRole && mode === 'register') {
+      setMode('login');
     }
-  }, [selectedPortalRole, roleDirectories.length]);
+  }, [selectedPortalRole]);
 
   useEffect(() => {
     if (initialVerifyEmailToken) {
@@ -395,47 +375,9 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
       return;
     }
 
-    const isClaimFlow =
-      activeDirectory &&
-      !activeDirectory.hasPasswordSet &&
-      cleanId.toLowerCase() === activeDirectory.accountEmail.toLowerCase();
-
-    if (isClaimFlow && confirmPassword !== password) {
-      setErrorMessage('Passwords do not match. Confirm your new role password.');
-      return;
-    }
-
     setIsLoading(true);
     try {
-      if (isClaimFlow) {
-        setLoadingMessage(`Securing ${activeDirectory.title} credentials...`);
-        const res = await authClient.claimRoleCredential({
-          role: selectedPortalRole,
-          identifier: cleanId,
-          password,
-        });
-        if (!res.ok || !res.success || !res.user) {
-          setErrorMessage(res.error || 'Could not claim credentials for this role.');
-          return;
-        }
-        await loadRoles();
-        if (enrollWithBiometricsOnLogin) {
-          setLoadingMessage(`Registering ${biometricSupport?.biometricLabel || 'Biometrics'} for ${activeDirectory.title}...`);
-          const bioReg = await webauthnClient.registerDevicePasskey({
-            expectedRole: selectedPortalRole,
-            authToken: res.token,
-          });
-          setEnrolledPasskeys(webauthnClient.getLocalBiometricPasskeys(selectedPortalRole));
-          if (!bioReg.success && bioReg.error) {
-            setErrorMessage(bioReg.error);
-            return;
-          }
-        }
-        onLoginAs(mapBackendRoleToUiRole(res.user.role), res.user);
-        return;
-      }
-
-      setLoadingMessage(`Verifying ${activeDirectory.title} credentials...`);
+      setLoadingMessage('Signing in to your account...');
       setNeedsEmailVerificationPrompt(null);
       const res = await authClient.loginWithCredentials({
         identifier: cleanId,
@@ -453,7 +395,7 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
             serverTime: res.serverTime,
           });
         }
-        setErrorMessage(res.error || `Invalid credentials for ${activeDirectory.title}.`);
+        setErrorMessage(res.error || 'Invalid email/phone or password.');
         return;
       }
 
@@ -562,25 +504,12 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
 
     setIsLoading(true);
     try {
-      let authRes: any;
-      if (isFirstRunClaim) {
-        setLoadingMessage(`Securing ${activeDirectory?.title} credentials...`);
-        authRes = await authClient.claimRoleCredential({
-          role: selectedPortalRole,
-          identifier: cleanId,
-          password,
-        });
-        if (authRes.ok && authRes.success) {
-          await loadRoles();
-        }
-      } else {
-        setLoadingMessage(`Verifying ${activeDirectory?.title} credentials...`);
-        authRes = await authClient.loginWithCredentials({
-          identifier: cleanId,
-          password,
-          expectedRole: selectedPortalRole,
-        });
-      }
+      setLoadingMessage(`Verifying ${activeDirectory?.title} credentials...`);
+      const authRes = await authClient.loginWithCredentials({
+        identifier: cleanId,
+        password,
+        expectedRole: selectedPortalRole,
+      });
 
       if (!authRes?.ok || !authRes?.success || !authRes?.user || !authRes?.token) {
         setErrorMessage(authRes?.error || 'Could not verify account credentials for biometric setup.');
@@ -834,11 +763,7 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
     setResetOtpHint(null);
     setResetOtpCode('');
     setManualTokenInput('');
-    setResetEmail(
-      identifier.trim().includes('@')
-        ? identifier.trim()
-        : activeDirectory?.accountEmail || ''
-    );
+    setResetEmail(identifier.trim().includes('@') ? identifier.trim() : '');
     setAuthStep('forgot_request');
   };
 
@@ -910,9 +835,9 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
 
   const handleSendResetOtpFallback = async () => {
     setErrorMessage(null);
-    const phoneTarget = activeDirectory?.phoneHint || phoneValidation.e164 || phoneValue;
+    const phoneTarget = phoneValidation.e164 || phoneValue.trim();
     if (!phoneTarget) {
-      setErrorMessage('No verified phone number available for this portal.');
+      setErrorMessage('Enter your registered mobile number in the SMS OTP tab first.');
       return;
     }
     setIsLoading(true);
@@ -941,7 +866,7 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
       setErrorMessage('Enter the 6-digit SMS code to authorize password reset.');
       return;
     }
-    const phoneTarget = activeDirectory?.phoneHint || phoneValidation.e164 || phoneValue;
+    const phoneTarget = phoneValidation.e164 || phoneValue.trim();
     setIsLoading(true);
     setLoadingMessage('Authorizing reset token via SMS OTP...');
     try {
@@ -999,7 +924,6 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
         setErrorMessage(res.error || 'Could not update password.');
         return;
       }
-      await loadRoles();
       setActiveResetToken('');
       setManualTokenInput('');
       setVerifiedResetMeta(null);
@@ -1020,67 +944,7 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
     }
   };
 
-  const handlePreferredAccountClick = async (roleInfo: RoleDirectoryInfo) => {
-    setSelectedPortalRole(roleInfo.role);
-    setErrorMessage(null);
-    setSuccessBanner(null);
-
-    if (mode === 'register') {
-      // When registering a new account, clicking selects which account type to create
-      return;
-    }
-
-    setIsLoading(true);
-    setLoadingMessage(`Redirecting to ${roleInfo.title} Portal...`);
-    try {
-      const res = await authClient.enterPreferredPortal(roleInfo.role);
-      if (res.ok && res.success && res.user) {
-        onLoginAs(mapBackendRoleToUiRole(res.user.role), res.user);
-        return;
-      }
-      if (res.requiresPassword) {
-        setAuthMethod('password');
-        setAuthStep('credentials');
-        setErrorMessage(
-          res.error || `Enter your password on the right to enter the ${roleInfo.title} portal.`
-        );
-      } else {
-        setErrorMessage(res.error || `Unable to open ${roleInfo.title} portal.`);
-      }
-    } catch (err: any) {
-      setErrorMessage(err?.message || `Unable to open ${roleInfo.title} portal.`);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const marketplaceRoles = roleDirectories.filter((r) =>
-    ['HUNTER', 'AGENT', 'LANDLORD'].includes(r.role)
-  );
-  const adminRoles = roleDirectories.filter((r) =>
-    ['FINANCE_ADMIN', 'SUPER_ADMIN'].includes(r.role)
-  );
-  const displayedPortalRoles =
-    portalCategoryTab === 'ADMINISTRATION' ? adminRoles : marketplaceRoles;
-
-  const isFirstRunClaim =
-    mode === 'login' &&
-    authMethod === 'password' &&
-    Boolean(
-      activeDirectory &&
-        !activeDirectory.hasPasswordSet &&
-        (identifier.trim().toLowerCase() === activeDirectory.accountEmail.toLowerCase() ||
-          (activeDirectory.phoneHint &&
-            identifier.trim().replace(/\s+/g, '') === activeDirectory.phoneHint))
-    );
-
-  const portalLabelForRole = (role: string) => {
-    if (role === 'AGENT') return 'Agent Portal';
-    if (role === 'LANDLORD') return 'Landlord Portal';
-    if (role === 'FINANCE_ADMIN') return 'Finance Portal';
-    if (role === 'SUPER_ADMIN') return 'Super Admin Portal';
-    return 'Hunter Portal';
-  };
+  const marketplaceRoles = PUBLIC_ACCOUNT_ROLES;
 
   const isFocusedStep = authStep !== 'credentials';
   const isVerificationStep =
@@ -1131,153 +995,76 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
         </div>
       )}
 
-      {/* Main Split Portal Layout (collapses to clean single centered card during verification) */}
+      {/* Main Clean Split Layout: Live Product Overview + Focused Sign In Card */}
       <div
-        className={`my-auto py-4 sm:py-6 w-full mx-auto ${
+        className={`my-auto py-2 sm:py-6 w-full mx-auto ${
           isFocusedStep
             ? 'max-w-md'
-            : 'max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-start'
+            : 'max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center'
         }`}
       >
-        {/* Left Column: Account Portal Selector (hidden during focused verification steps) */}
+        {/* Left Column: Clean Production Hero Overview (zero demo accounts, zero staff panels) */}
         {!isFocusedStep && (
-          <div className="lg:col-span-6 space-y-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-                  {mode === 'register' ? 'Choose account type' : 'Select a portal'}
-                </h1>
-                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                  {mode === 'register'
-                    ? 'Select the role you want to create.'
-                    : portalCategoryTab === 'ADMINISTRATION'
-                    ? 'Staff & Super Admin governance portals (self-registration disabled).'
-                    : 'Pick a portal to launch directly, or sign in on the right.'}
-                </p>
-              </div>
-
-              {mode === 'login' && (
-                <div className="inline-flex p-1 rounded-xl bg-white/70 dark:bg-[#101B2D]/75 backdrop-blur-md border border-slate-200/80 dark:border-white/12 shrink-0 shadow-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPortalCategoryTab('MARKETPLACE');
-                      if (
-                        !['HUNTER', 'AGENT', 'LANDLORD'].includes(selectedPortalRole) &&
-                        marketplaceRoles[0]
-                      ) {
-                        setSelectedPortalRole(marketplaceRoles[0].role);
-                      }
-                    }}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                      portalCategoryTab === 'MARKETPLACE'
-                        ? 'bg-[#0F766E] text-white shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    Marketplace
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPortalCategoryTab('ADMINISTRATION');
-                      setMode('login');
-                      if (
-                        !['FINANCE_ADMIN', 'SUPER_ADMIN'].includes(selectedPortalRole)
-                      ) {
-                        setSelectedPortalRole('SUPER_ADMIN');
-                      }
-                    }}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap ${
-                      portalCategoryTab === 'ADMINISTRATION'
-                        ? 'bg-[#0F766E] text-white shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    <ShieldCheck className="w-3 h-3" />
-                    <span>Admin / Staff</span>
-                  </button>
-                </div>
-              )}
+          <div className="lg:col-span-6 space-y-5 lg:pr-4">
+            <div className="space-y-2.5">
+              <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight [text-wrap:balance]">
+                Find verified homes and book viewings instantly.
+              </h1>
+              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-lg">
+                Explore verified residential and BNB spaces with 3D floor plans, live guided video walkthroughs, and M-Pesa escrow protection.
+              </p>
             </div>
 
-            <div className="space-y-2.5">
-              {(mode === 'register' ? marketplaceRoles : displayedPortalRoles).map((roleInfo) => {
-                const selected = selectedPortalRole === roleInfo.role;
-                return (
-                  <button
-                    key={roleInfo.role}
-                    type="button"
-                    disabled={isLoading}
-                    onClick={() => void handlePreferredAccountClick(roleInfo)}
-                    className={`w-full p-3.5 rounded-2xl border backdrop-blur-md text-left transition-all duration-200 cursor-pointer disabled:opacity-60 ${
-                      selected
-                        ? 'border-teal-500/70 dark:border-teal-400/60 bg-teal-50/85 dark:bg-teal-950/55 ring-1 ring-teal-500/25 shadow-md shadow-teal-900/10'
-                        : 'border-slate-200/80 dark:border-white/10 bg-white/75 dark:bg-[#101B2D]/72 hover:border-teal-500/45 dark:hover:border-teal-400/35 hover:bg-white/95 dark:hover:bg-[#14233A]/85 shadow-xs'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span
-                          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
-                            selected
-                              ? 'bg-[#0F766E] text-white shadow-xs'
-                              : 'bg-slate-100/90 dark:bg-white/10 text-slate-600 dark:text-slate-300'
-                          }`}
-                        >
-                          {getRoleIcon(roleInfo.role)}
-                        </span>
-                        <div className="min-w-0">
-                          <span className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate block">
-                            {roleInfo.title}
-                          </span>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                            {roleInfo.accountEmail}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-teal-700 dark:text-teal-400 shrink-0 whitespace-nowrap">
-                        <span>
-                          {mode === 'register'
-                            ? selected
-                              ? 'Selected'
-                              : 'Select'
-                            : portalLabelForRole(roleInfo.role)}
-                        </span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
+            <div className="hidden lg:block border-t border-slate-200/80 dark:border-white/10 pt-5 space-y-4">
+              <div className="space-y-1">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Verified Vacancy &amp; Ownership
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  Every listing is confirmed directly with landlords and site caretakers to eliminate stale availability.
+                </p>
+              </div>
+              <div className="border-t border-slate-200/60 dark:border-white/8 pt-4 space-y-1">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  3D Floor Plans &amp; Live Video Tours
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  Inspect room dimensions in interactive 3D or schedule a real-time video walkthrough before visiting.
+                </p>
+              </div>
+              <div className="border-t border-slate-200/60 dark:border-white/8 pt-4 space-y-1">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Escrow-Backed Rent Receipts
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  Complete rent payments securely with instant QR-verified receipts.
+                </p>
+              </div>
             </div>
           </div>
         )}
 
-        {/* Right Column: Active Role Sign-In / Registration / Focused Verification Card */}
+        {/* Right Column: Clean Sign-In / Registration Card */}
         <div
           className={`${
             isFocusedStep ? 'w-full' : 'lg:col-span-6'
           } roomee-glass-modal rounded-3xl p-5 sm:p-6 space-y-5`}
         >
-          {/* Active Role Header (simplified during verification) */}
+          {/* Card Title Header */}
           {!isVerificationStep && (
-            <div className="pb-3.5 border-b border-slate-200/75 dark:border-white/10 flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                  {authStep === 'forgot_request'
-                    ? 'Reset Password'
-                    : authStep === 'reset_confirm'
-                    ? 'Set New Password'
-                    : mode === 'register'
-                    ? `Register ${activeDirectory?.title}`
-                    : `${activeDirectory?.title} Sign In`}
-                </h2>
-              </div>
-              <span className="text-[11px] font-mono font-semibold text-teal-700 dark:text-teal-400">
-                {activeDirectory?.role}
-              </span>
+            <div className="pb-3.5 border-b border-slate-200/75 dark:border-white/10">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                {authStep === 'forgot_request'
+                  ? 'Reset Password'
+                  : authStep === 'reset_confirm'
+                  ? 'Set New Password'
+                  : mode === 'register'
+                  ? 'Create Your Account'
+                  : 'Sign In'}
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                {activeDirectory.description}
+              </p>
             </div>
           )}
 
@@ -1373,40 +1160,39 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
             </div>
           )}
 
-          {/* Auth Method Toggle (Password vs SMS OTP) during Login */}
+          {/* Account Type & Auth Method Toggle during Login */}
           {mode === 'login' && authStep === 'credentials' && (
             <div className="space-y-2.5">
-              <div className="space-y-1">
-                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
-                  Role
-                </span>
-                <div
-                  className={`grid gap-1.5 ${
-                    displayedPortalRoles.length === 2 ? 'grid-cols-2' : 'grid-cols-3'
-                  }`}
-                >
-                  {displayedPortalRoles.map((roleInfo) => {
-                    const active = selectedPortalRole === roleInfo.role;
-                    return (
-                      <button
-                        key={roleInfo.role}
-                        type="button"
-                        onClick={() => {
-                          setSelectedPortalRole(roleInfo.role);
-                          setErrorMessage(null);
-                        }}
-                        className={`py-2 px-2 rounded-xl border text-[11px] font-semibold transition-colors cursor-pointer truncate ${
-                          active
-                            ? 'border-teal-500/70 bg-teal-50/80 dark:bg-teal-950/55 text-teal-800 dark:text-teal-300 shadow-2xs'
-                            : 'border-slate-200/80 dark:border-white/10 bg-white/60 dark:bg-[#0B1220]/50 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                        }`}
-                      >
-                        {roleInfo.title}
-                      </button>
-                    );
-                  })}
+              {!activeDirectory?.isStaffRole && (
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
+                    Account Type
+                  </span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {PUBLIC_ACCOUNT_ROLES.map((roleInfo) => {
+                      const active = selectedPortalRole === roleInfo.role;
+                      return (
+                        <button
+                          key={roleInfo.role}
+                          type="button"
+                          onClick={() => {
+                            setSelectedPortalRole(roleInfo.role);
+                            setErrorMessage(null);
+                          }}
+                          className={`min-h-[40px] py-2 px-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5 ${
+                            active
+                              ? 'border-teal-500/70 bg-teal-50/80 dark:bg-teal-950/55 text-teal-800 dark:text-teal-300 shadow-2xs'
+                              : 'border-slate-200/80 dark:border-white/10 bg-white/60 dark:bg-[#0B1220]/50 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          {getRoleIcon(roleInfo.role)}
+                          <span>{roleInfo.shortTitle}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="grid grid-cols-3 gap-1.5 text-xs">
                 <button
@@ -1459,35 +1245,16 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
             </div>
           )}
 
-          {/* STEP 1A: PASSWORD LOGIN / FIRST-RUN CREDENTIAL CLAIM */}
+          {/* STEP 1A: PASSWORD LOGIN */}
           {authStep === 'credentials' && mode === 'login' && authMethod === 'password' && (
             <form onSubmit={handlePasswordSubmit} className="space-y-4">
-              {isFirstRunClaim && (
-                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200">
-                  <p className="font-semibold">
-                    Set initial password for {activeDirectory?.title} (min 6 chars).
-                  </p>
-                </div>
-              )}
-
               <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label
-                    htmlFor="auth-role-identifier"
-                    className="block text-xs font-medium text-slate-700 dark:text-slate-200"
-                  >
-                    Email or Phone
-                  </label>
-                  {activeDirectory && (
-                    <button
-                      type="button"
-                      onClick={() => setIdentifier(activeDirectory.accountEmail)}
-                      className="text-[11px] font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
-                    >
-                      Use {activeDirectory.role} email
-                    </button>
-                  )}
-                </div>
+                <label
+                  htmlFor="auth-role-identifier"
+                  className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1.5"
+                >
+                  Email or Phone
+                </label>
                 <input
                   id="auth-role-identifier"
                   type="text"
@@ -1496,7 +1263,7 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
                     setIdentifier(e.target.value);
                     setErrorMessage(null);
                   }}
-                  placeholder={activeDirectory?.accountEmail || 'email@roomee.co.ke'}
+                  placeholder="name@example.com or +254 712 345 678"
                   required
                   className="w-full px-3.5 py-2.5 rounded-xl roomee-glass-input text-sm"
                 />
@@ -1508,7 +1275,7 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
                     htmlFor="auth-role-password"
                     className="block text-xs font-medium text-slate-700 dark:text-slate-200"
                   >
-                    {isFirstRunClaim ? 'Create Role Password' : 'Password'}
+                    Password
                   </label>
                   <button
                     type="button"
@@ -1527,7 +1294,7 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
                       setPassword(e.target.value);
                       setErrorMessage(null);
                     }}
-                    placeholder={isFirstRunClaim ? 'Choose password (min 6 chars)' : 'Enter password'}
+                    placeholder="Enter password"
                     required
                     minLength={6}
                     className="w-full pl-3.5 pr-10 py-2.5 rounded-xl roomee-glass-input text-sm"
@@ -1542,30 +1309,6 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
                   </button>
                 </div>
               </div>
-
-              {isFirstRunClaim && (
-                <div>
-                  <label
-                    htmlFor="auth-role-confirm-password"
-                    className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1.5"
-                  >
-                    Confirm Role Password
-                  </label>
-                  <input
-                    id="auth-role-confirm-password"
-                    type={showPassword ? 'text' : 'password'}
-                    value={confirmPassword}
-                    onChange={(e) => {
-                      setConfirmPassword(e.target.value);
-                      setErrorMessage(null);
-                    }}
-                    placeholder="Re-enter password"
-                    required
-                    minLength={6}
-                    className="w-full px-3.5 py-2.5 rounded-xl roomee-glass-input text-sm"
-                  />
-                </div>
-              )}
 
               <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
                 <input
@@ -1588,11 +1331,7 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
                   <span>{loadingMessage || 'Signing in...'}</span>
                 ) : (
                   <>
-                    <span>
-                      {isFirstRunClaim
-                        ? `Set Password & Enter ${activeDirectory?.title}`
-                        : `Sign In to ${activeDirectory?.title}`}
-                    </span>
+                    <span>Sign In</span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
@@ -1779,7 +1518,7 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
                         setIdentifier(e.target.value);
                         setErrorMessage(null);
                       }}
-                      placeholder={activeDirectory?.accountEmail || 'email@roomee.co.ke'}
+                      placeholder="name@example.com or +254 712 345 678"
                       className="w-full px-3.5 py-2.5 rounded-xl roomee-glass-input text-sm"
                     />
                   </div>
@@ -1819,27 +1558,16 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
               ) : (
                 <form onSubmit={handleEnrollBiometricsSubmit} className="space-y-3.5">
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Verify your {activeDirectory?.title} credentials once to bind your device&apos;s hardware Fingerprint / Face ID passkey exclusively to your authorized portal roles.
+                    Verify your credentials once to bind your device&apos;s hardware Fingerprint / Face ID passkey.
                   </p>
 
                   <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label
-                        htmlFor="bio-enroll-identifier"
-                        className="block text-xs font-medium text-slate-700 dark:text-slate-200"
-                      >
-                        Email or Phone
-                      </label>
-                      {activeDirectory && (
-                        <button
-                          type="button"
-                          onClick={() => setIdentifier(activeDirectory.accountEmail)}
-                          className="text-[11px] font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
-                        >
-                          Use {activeDirectory.role} email
-                        </button>
-                      )}
-                    </div>
+                    <label
+                      htmlFor="bio-enroll-identifier"
+                      className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1"
+                    >
+                      Email or Phone
+                    </label>
                     <input
                       id="bio-enroll-identifier"
                       type="text"
@@ -1848,7 +1576,7 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
                         setIdentifier(e.target.value);
                         setErrorMessage(null);
                       }}
-                      placeholder={activeDirectory?.accountEmail || 'email@roomee.co.ke'}
+                      placeholder="name@example.com or +254 712 345 678"
                       required
                       className="w-full px-3.5 py-2.5 rounded-xl roomee-glass-input text-sm"
                     />
@@ -1859,7 +1587,7 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
                       htmlFor="bio-enroll-password"
                       className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1"
                     >
-                      {isFirstRunClaim ? 'Create Role Password' : 'Password'}
+                      Password
                     </label>
                     <input
                       id="bio-enroll-password"
@@ -1898,11 +1626,11 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
             <form onSubmit={handleOtpOrRegisterSubmit} className="space-y-4">
               {mode === 'register' && (
                 <>
-                  <div className="space-y-2">
+                  <div className="space-y-1.5">
                     <label className="block text-xs font-semibold text-slate-800 dark:text-slate-100">
                       Account Type <span className="text-rose-600">*</span>
                     </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="grid grid-cols-3 gap-1.5">
                       {marketplaceRoles.map((roleInfo) => {
                         const isPicked = selectedPortalRole === roleInfo.role;
                         return (
@@ -1913,22 +1641,14 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
                               setSelectedPortalRole(roleInfo.role);
                               setErrorMessage(null);
                             }}
-                            className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2 ${
+                            className={`min-h-[40px] py-2 px-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5 ${
                               isPicked
-                                ? 'border-teal-600 bg-teal-50/80 dark:bg-teal-950/50 text-teal-900 dark:text-teal-200 font-semibold ring-1 ring-teal-500/30'
+                                ? 'border-teal-600 bg-teal-50/80 dark:bg-teal-950/50 text-teal-900 dark:text-teal-200 ring-1 ring-teal-500/30'
                                 : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#172033] text-slate-700 dark:text-slate-300 hover:border-slate-300'
                             }`}
                           >
-                            <span
-                              className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                                isPicked
-                                  ? 'bg-teal-700 text-white'
-                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                              }`}
-                            >
-                              {getRoleIcon(roleInfo.role)}
-                            </span>
-                            <span className="text-xs leading-tight">{roleInfo.title}</span>
+                            {getRoleIcon(roleInfo.role)}
+                            <span>{roleInfo.shortTitle}</span>
                           </button>
                         );
                       })}
@@ -1982,7 +1702,7 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
                       type="text"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      placeholder="e.g. Amina Abdi"
+                      placeholder="Enter your full name"
                       required
                       className="w-full px-3.5 py-2.5 rounded-xl roomee-glass-input text-sm"
                     />
@@ -1996,7 +1716,7 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
                       type="email"
                       value={emailAddress}
                       onChange={(e) => setEmailAddress(e.target.value)}
-                      placeholder="amina@example.com"
+                      placeholder="name@example.com"
                       required
                       className="w-full px-3.5 py-2.5 rounded-xl roomee-glass-input text-sm"
                     />
@@ -2301,7 +2021,7 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
                       setResetEmail(e.target.value);
                       setErrorMessage(null);
                     }}
-                    placeholder={activeDirectory?.accountEmail || 'email@roomee.co.ke'}
+                    placeholder="name@example.com"
                     required
                     className="w-full px-3.5 py-2.5 rounded-xl roomee-glass-input text-sm"
                   />
@@ -2327,8 +2047,6 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
                       <p className="font-medium">{resetDispatchInfo.message}</p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
                         Single-use link expires in {resetDispatchInfo.expiresInMinutes} minutes.
-                        {!resetDispatchInfo.emailTransportConfigured &&
-                          ' Configure SMTP (SMTP_HOST, SMTP_USER, SMTP_PASS) in server secrets or Admin Settings for live inbox delivery, or verify your role phone below.'}
                       </p>
                     </div>
                   </div>
@@ -2341,9 +2059,7 @@ export const AuthenticationView: React.FC<AuthenticationViewProps> = ({
                       className="w-full py-2 px-3 rounded-xl border border-teal-600 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40 font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                     >
                       <Smartphone className="w-3.5 h-3.5" />
-                      <span>
-                        Verify Registered Phone ({activeDirectory?.phoneHint}) via SMS OTP
-                      </span>
+                      <span>Verify via SMS OTP Instead</span>
                     </button>
                   )}
 

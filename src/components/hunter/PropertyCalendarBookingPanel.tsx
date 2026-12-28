@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Key,
   XCircle,
+  Video,
 } from 'lucide-react';
 import { Property } from '../../types/index.ts';
 import {
@@ -76,7 +77,8 @@ export const PropertyCalendarBookingPanel: React.FC<PropertyCalendarBookingPanel
   const [tenantPhone, setTenantPhone] = useState<string>(
     storedUser?.phoneE164 || CURRENT_HUNTER.phone || '+254 712 345 678'
   );
-  const [viewingMode, setViewingMode] = useState<'escorted' | 'smart_lock'>('escorted');
+  const [viewingMode, setViewingMode] = useState<'escorted' | 'smart_lock' | 'virtual_tour'>('escorted');
+  const [virtualPlatform, setVirtualPlatform] = useState<'roomee_video' | 'whatsapp_video' | 'google_meet' | 'zoom'>('roomee_video');
   const [notes, setNotes] = useState<string>('');
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [latestBooking, setLatestBooking] = useState<CalendarSlotBooking | null>(null);
@@ -184,6 +186,7 @@ export const PropertyCalendarBookingPanel: React.FC<PropertyCalendarBookingPanel
       hostPhone: caretakerPhone || property.caretaker?.phone,
       hostType: 'Caretaker',
       viewingMode,
+      virtualPlatform: viewingMode === 'virtual_tour' ? virtualPlatform : undefined,
       notes: notes.trim() || undefined,
     });
 
@@ -458,18 +461,18 @@ export const PropertyCalendarBookingPanel: React.FC<PropertyCalendarBookingPanel
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-1.5">
             <button
               type="button"
               onClick={() => setViewingMode('escorted')}
-              className={`min-h-[40px] p-2 rounded-xl border text-left text-xs transition-colors cursor-pointer ${
+              className={`min-h-[40px] p-2 rounded-xl border text-left text-[11px] transition-colors cursor-pointer ${
                 viewingMode === 'escorted'
                   ? 'bg-teal-50 dark:bg-teal-950/50 border-[#0F766E] text-[#0F766E] dark:text-teal-200 font-semibold'
                   : 'bg-slate-50 dark:bg-[#0B1220] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
               }`}
             >
-              <span className="block">Escorted Tour</span>
-              <span className="text-[10px] opacity-75 font-normal block">
+              <span className="block truncate">Escorted</span>
+              <span className="text-[10px] opacity-75 font-normal block truncate">
                 Meet {caretakerName}
               </span>
             </button>
@@ -477,18 +480,62 @@ export const PropertyCalendarBookingPanel: React.FC<PropertyCalendarBookingPanel
             <button
               type="button"
               onClick={() => setViewingMode('smart_lock')}
-              className={`min-h-[40px] p-2 rounded-xl border text-left text-xs transition-colors cursor-pointer ${
+              className={`min-h-[40px] p-2 rounded-xl border text-left text-[11px] transition-colors cursor-pointer ${
                 viewingMode === 'smart_lock'
                   ? 'bg-teal-50 dark:bg-teal-950/50 border-[#0F766E] text-[#0F766E] dark:text-teal-200 font-semibold'
                   : 'bg-slate-50 dark:bg-[#0B1220] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
               }`}
             >
-              <span className="block">Smart Lock Window</span>
-              <span className="text-[10px] opacity-75 font-normal block">
+              <span className="block truncate">Smart Lock</span>
+              <span className="text-[10px] opacity-75 font-normal block truncate">
                 Self-entry PIN
               </span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setViewingMode('virtual_tour')}
+              className={`min-h-[40px] p-2 rounded-xl border text-left text-[11px] transition-colors cursor-pointer ${
+                viewingMode === 'virtual_tour'
+                  ? 'bg-teal-50 dark:bg-teal-950/50 border-[#0F766E] text-[#0F766E] dark:text-teal-200 font-semibold'
+                  : 'bg-slate-50 dark:bg-[#0B1220] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+              }`}
+            >
+              <span className="flex items-center gap-1 truncate">
+                <Video className="w-3 h-3 shrink-0" />
+                <span>Virtual Tour</span>
+              </span>
+              <span className="text-[10px] opacity-75 font-normal block truncate">
+                Live video
+              </span>
+            </button>
           </div>
+
+          {viewingMode === 'virtual_tour' && (
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {(
+                [
+                  { id: 'roomee_video', label: 'Roomee Live' },
+                  { id: 'whatsapp_video', label: 'WhatsApp' },
+                  { id: 'google_meet', label: 'Google Meet' },
+                  { id: 'zoom', label: 'Zoom' },
+                ] as const
+              ).map((plat) => (
+                <button
+                  key={plat.id}
+                  type="button"
+                  onClick={() => setVirtualPlatform(plat.id)}
+                  className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium whitespace-nowrap cursor-pointer ${
+                    virtualPlatform === plat.id
+                      ? 'bg-[#0F766E] border-[#0F766E] text-white'
+                      : 'bg-slate-50 dark:bg-[#0B1220] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                  }`}
+                >
+                  {plat.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="space-y-2 text-xs">
             <div className="relative">
@@ -555,11 +602,17 @@ export const PropertyCalendarBookingPanel: React.FC<PropertyCalendarBookingPanel
                 className="p-2.5 rounded-xl bg-white dark:bg-[#172033] border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 text-xs"
               >
                 <div className="min-w-0">
-                  <span className="font-semibold text-slate-900 dark:text-white block truncate tabular-nums">
-                    {formatReadableDate(b.dateIso)} · {b.timeSlot}
+                  <span className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5 truncate tabular-nums">
+                    <span>{formatReadableDate(b.dateIso)} · {b.timeSlot}</span>
+                    {b.viewingMode === 'virtual_tour' && (
+                      <span className="px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950/60 text-[#0F766E] dark:text-teal-300 text-[10px] font-bold">
+                        Virtual
+                      </span>
+                    )}
                   </span>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">
                     {b.hunterName} · PIN <span className="font-mono">{b.viewingPin}</span>
+                    {b.virtualJoinUrl ? ` · ${b.virtualJoinUrl}` : ''}
                   </span>
                 </div>
                 <button

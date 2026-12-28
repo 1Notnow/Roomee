@@ -1,28 +1,28 @@
-import { Router, Request, Response } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { createHash } from 'node:crypto';
 import {
   createDefaultMoveInRooms,
   financeRepository,
-  GatewayProvider,
-  PaymentPurpose,
+  type GatewayProvider,
+  type PaymentPurpose,
 } from './financeDb.ts';
 import {
   PaymentGatewayService,
-  InitiatePaymentParams,
+  type InitiatePaymentParams,
 } from './paymentGateways.ts';
 import { PaystackPaymentAdapter } from './paystackPaymentAdapter.ts';
 import { DpoPaymentAdapter } from './dpoPaymentAdapter.ts';
 import { PayheroPaymentAdapter } from './payheroPaymentAdapter.ts';
-import { RBACAuthorizationEngine, RoomeeRole } from './rbacAuthorizationEngine.ts';
+import { RBACAuthorizationEngine, type RoomeeRole } from './rbacAuthorizationEngine.ts';
 import { PaymentReconciliationService } from './paymentReconciliationService.ts';
 import { authService } from './authService.ts';
 import { webauthnService } from './webauthnService.ts';
 import { phoneService } from './phoneService.ts';
-import { commissionEngine, CommissionCategory } from './commissionEngine.ts';
+import { commissionEngine, type CommissionCategory } from './commissionEngine.ts';
 import { smtpService } from './smtpService.ts';
 import { resendService } from './resendService.ts';
 import { talksasaSmsService } from './talksasaSmsService.ts';
-import { smsServiceManager, SmsAlertType } from './smsServiceManager.ts';
+import { smsServiceManager, type SmsAlertType } from './smsServiceManager.ts';
 import { automatedRentReminderService } from './automatedRentReminderService.ts';
 import {
   emailTemplateService,
@@ -35,8 +35,8 @@ import { kycPolicyService, normalizePortalKey } from './kycPolicyService.ts';
 import { propertyAlertService } from './propertyAlertService.ts';
 import {
   platformSettingsService,
-  PlatformSettingsDiffField,
-  ActorMetadata,
+  type PlatformSettingsDiffField,
+  type ActorMetadata,
 } from './platformSettingsService.ts';
 import { findReservationPaymentByQuery, getUnitStatus } from './reservationDb.ts';
 import { isProductionRuntime, validateUploadedAttachments } from './securityMiddleware.ts';

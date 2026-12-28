@@ -9,7 +9,6 @@ import {
   Landmark,
   LogOut,
   LogIn,
-  Lock,
   Moon,
   Sun,
   Layers,
@@ -28,6 +27,7 @@ import { AdminDashboard } from './components/admin/AdminDashboard.tsx';
 import { PushNotificationBanner } from './components/hunter/PushNotificationBanner.tsx';
 import { RoomeeMapsProvider } from './components/map/GoogleMapsConfig.tsx';
 import { AuthenticationView } from './components/auth/AuthenticationView.tsx';
+import { OnboardingView } from './components/onboarding/OnboardingView.tsx';
 import { authClient, AuthSessionUser } from './services/authClient.ts';
 import { notificationService } from './services/notificationService.ts';
 import { LandlordDb } from './data/landlordDb.ts';
@@ -179,6 +179,24 @@ export const App: React.FC = () => {
         !authClient.getStoredUser()
     )
   );
+  const [showAppIntro, setShowAppIntro] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const hasDeepLink = Boolean(
+      initialLinkParams.resetToken ||
+        initialLinkParams.verifyEmailToken ||
+        initialLinkParams.propertyQr ||
+        initialLinkParams.verifyPayment ||
+        initialLinkParams.propertyId ||
+        initialLinkParams.role ||
+        window.location.hash.includes('pay-rent')
+    );
+    if (hasDeepLink || authClient.getStoredUser()) return false;
+    try {
+      return localStorage.getItem('roomee_onboarding_completed') !== 'true';
+    } catch {
+      return false;
+    }
+  });
   const [requestedPortalRole, setRequestedPortalRole] = useState<string | undefined>(
     initialLinkParams.role
   );
@@ -506,16 +524,28 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {/* Unauthenticated Gate: Role-Separated Login & Registration */}
-        {!sessionUser && !isGuestBrowsing && (
+        {/* Unauthenticated Gate: First-Visit App Intro or Sign-In / Registration */}
+        {!sessionUser && !isGuestBrowsing && showAppIntro && (
+          <OnboardingView
+            allowGuestBrowsing={publicOps.allowGuestBrowsing}
+            onCompleteOnboarding={() => setShowAppIntro(false)}
+            onBrowseGuest={() => {
+              setShowAppIntro(false);
+              if (!publicOps.allowGuestBrowsing) {
+                showToast('Guest browsing is currently disabled by platform policy. Please sign in.');
+                return;
+              }
+              setIsGuestBrowsing(true);
+              showToast(`Browsing public ${brand.regionLabel || 'Nairobi'} listings as Guest.`);
+            }}
+          />
+        )}
+
+        {!sessionUser && !isGuestBrowsing && !showAppIntro && (
           <div className="flex-1 flex flex-col">
-            <header className="roomee-glass-nav border-b text-slate-900 dark:text-slate-100 px-3 sm:px-5 py-2 text-xs flex items-center justify-between sticky top-0 z-40">
-              <div className="flex items-center gap-2.5">
+            <header className="roomee-glass-nav border-b text-slate-900 dark:text-slate-100 px-3 sm:px-5 py-2.5 text-xs flex items-center justify-between sticky top-0 z-40">
+              <div className="flex items-center">
                 <RoomeeLogo size="sm" variant={isDark ? 'dark' : 'light'} showSubtitle={false} />
-                <span className="hidden sm:inline-flex items-center gap-1.5 text-[10px] text-teal-800 dark:text-teal-300 font-mono bg-teal-50/90 dark:bg-teal-950/70 px-2.5 py-0.5 rounded-lg border border-teal-200/80 dark:border-teal-700/60">
-                  <Lock className="w-3 h-3" />
-                  Separated Role Credentials
-                </span>
               </div>
               <button
                 type="button"
@@ -531,6 +561,7 @@ export const App: React.FC = () => {
               initialRole={requestedPortalRole}
               initialResetToken={resetTokenFromLink}
               initialVerifyEmailToken={verifyEmailTokenFromLink}
+              onReplayOnboarding={() => setShowAppIntro(true)}
               onLoginAs={(_uiRole, loggedInUser) => {
                 if (loggedInUser) {
                   setSessionUser(loggedInUser);

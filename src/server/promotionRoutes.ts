@@ -1,4 +1,4 @@
-import { Router, Request, Response } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { authService } from './authService.ts';
 import { promotionService, PromotionError } from './promotionService.ts';
 import type {

@@ -1,4 +1,4 @@
-import { Property, UserProfile, Caretaker } from '../types/index.ts';
+import type { Property, UserProfile, Caretaker } from '../types/index.ts';
 
 export const CURRENT_HUNTER: UserProfile = {
   id: 'usr_hunter_01',

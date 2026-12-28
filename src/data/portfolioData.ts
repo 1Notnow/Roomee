@@ -1,4 +1,4 @@
-import { PortfolioBuilding } from '../types/agent.ts';
+import type { PortfolioBuilding } from '../types/agent.ts';
 
 export const INITIAL_PORTFOLIO_BUILDINGS: PortfolioBuilding[] = [
   // =========================================================================

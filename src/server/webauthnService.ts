@@ -1,7 +1,7 @@
 import { createHash, createPublicKey, randomBytes, timingSafeEqual, verify as cryptoVerify } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
 import { authService } from './authService.ts';
-import { RoomeeRole } from './rbacAuthorizationEngine.ts';
+import type { RoomeeRole } from './rbacAuthorizationEngine.ts';
 
 export interface StoredWebAuthnCredential {
   credentialId: string; // base64url

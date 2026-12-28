@@ -2,7 +2,7 @@ import { createHash, createHmac, createVerify, randomBytes, scryptSync, timingSa
 import fs from 'node:fs';
 import path from 'node:path';
 import { phoneService } from './phoneService.ts';
-import { RoomeeRole } from './rbacAuthorizationEngine.ts';
+import type { RoomeeRole } from './rbacAuthorizationEngine.ts';
 import { smtpService } from './smtpService.ts';
 
 import type { EmailAlertDigestCadence, EmailNotificationPreferences } from '../types/notifications.ts';

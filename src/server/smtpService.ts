@@ -1,9 +1,9 @@
 import { createHash } from 'crypto';
-import nodemailer, { Transporter } from 'nodemailer';
+import nodemailer, { type Transporter } from 'nodemailer';
 import {
   emailTemplateService,
-  EmailTemplateKey,
-  SmtpCategory,
+  type EmailTemplateKey,
+  type SmtpCategory,
 } from './emailTemplateService.ts';
 import { resendService } from './resendService.ts';
 

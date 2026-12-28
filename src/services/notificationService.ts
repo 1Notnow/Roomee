@@ -5,9 +5,9 @@
  * preferences management, and legal payment receipts.
  */
 
-import { 
-  RoomeeNotification, 
-  NotificationCategory, 
+import type {
+  RoomeeNotification,
+  NotificationCategory,
   NotificationPreferences,
   NotificationChannel,
   EmailNotificationPreferences,

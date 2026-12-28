@@ -63,6 +63,8 @@ import {
   Store,
   Layers,
   TrendingUp,
+  Box,
+  Ruler,
 } from 'lucide-react';
 import {
   isCommercialProperty,
@@ -77,6 +79,9 @@ import { useTheme } from '../../context/ThemeContext.tsx';
 import { PropertyVideoPlayer } from './PropertyVideoPlayer.tsx';
 import { PropertyQrModal } from './PropertyQrModal.tsx';
 import { VirtualTour360Modal, EmbeddedVirtualTour360 } from './VirtualTour360Modal.tsx';
+import { FloorPlan3DViewer, FloorPlan3DModal } from './FloorPlan3DViewer.tsx';
+import { VirtualTourBookingModal } from './VirtualTourBookingModal.tsx';
+import { generatePropertyFloorPlan } from '../../utils/floorPlanGenerator.ts';
 import { buildUniquePropertyQrId } from '../../utils/propertyQrPass.ts';
 import { getActiveBnbListingsForHost } from '../../utils/hostListings.ts';
 import { TrustProfilesDb } from '../../data/trustProfilesDb.ts';
@@ -126,7 +131,7 @@ export const PropertyDetailSheet: React.FC<PropertyDetailSheetProps> = ({
 }) => {
   const { isDark } = useTheme();
   // Gallery state
-  const [mediaTab, setMediaTab] = useState<'photos' | 'video' | '360'>('photos');
+  const [mediaTab, setMediaTab] = useState<'photos' | 'floorplan3d' | 'video' | '360'>('photos');
   const [currentImgIndex, setCurrentImgIndex] = useState(0);
   const [favorite, setFavorite] = useState(isFavorite);
   const [isDescExpanded, setIsDescExpanded] = useState(false);
@@ -144,10 +149,24 @@ export const PropertyDetailSheet: React.FC<PropertyDetailSheetProps> = ({
   const [showTrustProfileModal, setShowTrustProfileModal] = useState(false);
   const [showQrPassModal, setShowQrPassModal] = useState(false);
   const [show360Modal, setShow360Modal] = useState(false);
+  const [show3DPlanModal, setShow3DPlanModal] = useState(false);
+  const [focused3DRoomId, setFocused3DRoomId] = useState<string | null>(null);
+  const [showVirtualTourModal, setShowVirtualTourModal] = useState(false);
   const [hostContactMode, setHostContactMode] = useState<'chat' | 'call' | null>(null);
   const [reviewToast, setReviewToast] = useState<string | null>(null);
   const calendarSectionRef = useRef<HTMLDivElement>(null);
   const reviewsSectionRef = useRef<HTMLDivElement>(null);
+
+  const floorPlanBlueprint = React.useMemo(
+    () => generatePropertyFloorPlan(property),
+    [property]
+  );
+
+  const isReservedOrOccupied =
+    property.status === 'reserved' ||
+    property.status === 'occupied' ||
+    property.availability_status === 'RESERVED' ||
+    property.availability_status === 'OCCUPIED';
 
   const bnbPricingPreview = React.useMemo(() => {
     if (property.mode !== 'bnb' || !bnbDates.checkInDate || !bnbDates.checkOutDate) {
@@ -398,6 +417,20 @@ export const PropertyDetailSheet: React.FC<PropertyDetailSheetProps> = ({
             </div>
           )}
 
+          {/* Interactive 3D Floor Plan Viewer (Active when in floorplan3d mode) */}
+          {mediaTab === 'floorplan3d' && (
+            <div className="w-full h-full">
+              <FloorPlan3DViewer
+                property={property}
+                compact
+                onExpandFull={() => {
+                  setFocused3DRoomId(null);
+                  setShow3DPlanModal(true);
+                }}
+              />
+            </div>
+          )}
+
           {/* 360-Degree Three.js Panorama Viewer (Active when in 360 mode) */}
           {mediaTab === '360' && (
             <div className="w-full h-full">
@@ -409,7 +442,7 @@ export const PropertyDetailSheet: React.FC<PropertyDetailSheetProps> = ({
           )}
 
           {/* Top Floating Header: Back, Media Tabs Switcher, Share/Favorite */}
-          <div className="absolute top-3 sm:top-4 inset-x-3 sm:inset-x-4 flex items-center justify-between gap-2 z-20 pointer-events-none">
+          <div className="absolute top-3 sm:top-4 inset-x-3 sm:inset-x-4 flex items-center justify-between gap-1.5 z-20 pointer-events-none">
             {/* Back Button */}
             <button
               onClick={onClose}
@@ -420,12 +453,12 @@ export const PropertyDetailSheet: React.FC<PropertyDetailSheetProps> = ({
               <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
 
-            {/* Media Mode Tabs: Photos vs 360° Tour vs Video Tour */}
+            {/* Media Mode Tabs: Photos vs 3D Plan vs 360° vs Video */}
             <div className="flex items-center p-0.5 sm:p-1 rounded-full bg-black/75 border border-white/15 shadow-xl pointer-events-auto min-w-0">
               <button
                 type="button"
                 onClick={() => setMediaTab('photos')}
-                className={`flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                className={`flex items-center gap-1 px-1.5 sm:px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                   mediaTab === 'photos'
                     ? 'bg-white text-slate-900 shadow-md font-bold'
                     : 'text-slate-300 hover:text-white'
@@ -438,8 +471,21 @@ export const PropertyDetailSheet: React.FC<PropertyDetailSheetProps> = ({
 
               <button
                 type="button"
+                onClick={() => setMediaTab('floorplan3d')}
+                className={`flex items-center gap-1 px-1.5 sm:px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                  mediaTab === 'floorplan3d'
+                    ? 'bg-[#0F766E] text-white shadow-md font-bold'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Box className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-teal-300 shrink-0" />
+                <span>3D</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setMediaTab('360')}
-                className={`flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                className={`flex items-center gap-1 px-1.5 sm:px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                   mediaTab === '360'
                     ? 'bg-teal-600 text-white shadow-md font-bold'
                     : 'text-slate-300 hover:text-white'
@@ -452,7 +498,7 @@ export const PropertyDetailSheet: React.FC<PropertyDetailSheetProps> = ({
               <button
                 type="button"
                 onClick={() => setMediaTab('video')}
-                className={`flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                className={`flex items-center gap-1 px-1.5 sm:px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                   mediaTab === 'video'
                     ? 'bg-emerald-600 text-white shadow-md font-bold'
                     : 'text-slate-300 hover:text-white'
@@ -873,6 +919,82 @@ export const PropertyDetailSheet: React.FC<PropertyDetailSheetProps> = ({
               </div>
             </div>
           )}
+
+          {/* 3A. INTERACTIVE 3D FLOOR PLAN & LIVE VIRTUAL TOUR CARD */}
+          <div className="p-4 rounded-2xl roomee-glass-card space-y-3 border border-teal-500/20">
+            <div className="flex items-start justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800/70 text-[#0F766E] dark:text-teal-400 flex items-center justify-center shrink-0">
+                  <Box className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <span>Interactive 3D Floor Plan &amp; Virtual Tour</span>
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                    {floorPlanBlueprint.totalWidth}m × {floorPlanBlueprint.totalDepth}m ({floorPlanBlueprint.totalAreaSqm} m²) · {floorPlanBlueprint.rooms.length} mapped spaces
+                  </p>
+                </div>
+              </div>
+
+              <span className="px-2.5 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-[#0F766E] dark:text-teal-300 text-[10px] font-bold">
+                KSh 0 Virtual Tour
+              </span>
+            </div>
+
+            {/* Room Breakdown Chips (Click any room to jump into focused 3D view) */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {floorPlanBlueprint.rooms.map((rm) => (
+                <button
+                  key={rm.id}
+                  type="button"
+                  onClick={() => {
+                    setFocused3DRoomId(rm.id);
+                    setShow3DPlanModal(true);
+                  }}
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-[#0B1220]/70 hover:bg-teal-50 dark:hover:bg-teal-950/50 border border-slate-200 dark:border-slate-700 hover:border-[#0F766E] text-left shrink-0 cursor-pointer transition-colors"
+                >
+                  <span className="text-[11px] font-semibold text-slate-900 dark:text-slate-100 block leading-tight">
+                    {rm.shortLabel}
+                  </span>
+                  <span className="text-[10px] font-mono text-[#0F766E] dark:text-teal-400 block tabular-nums">
+                    {rm.dimensionsLabel} · {rm.areaSqm}m²
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            {/* Action Triggers: Fullscreen 3D Plan + Book Live Virtual Tour */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setFocused3DRoomId(null);
+                  setShow3DPlanModal(true);
+                }}
+                className="min-h-[40px] px-3 py-2 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              >
+                <Ruler className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+                <span>Explore 3D Floor Plan</span>
+              </button>
+
+              {isReservedOrOccupied ? (
+                <div className="min-h-[40px] px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-slate-500 text-xs font-semibold flex items-center justify-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5 shrink-0" />
+                  <span>Virtual Tours Paused (Reserved)</span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowVirtualTourModal(true)}
+                  className="min-h-[40px] px-3 py-2 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors"
+                >
+                  <Video className="w-3.5 h-3.5 shrink-0" />
+                  <span>Book Live Virtual Tour</span>
+                </button>
+              )}
+            </div>
+          </div>
 
           {/* 3B. INTERACTIVE BNB AVAILABILITY OR CARETAKER VIEWING CALENDAR */}
           <div ref={calendarSectionRef} className="space-y-3">
@@ -1442,6 +1564,46 @@ export const PropertyDetailSheet: React.FC<PropertyDetailSheetProps> = ({
             property={property}
             onClose={() => setShow360Modal(false)}
             onBookViewing={() => setShowConfirmationModal(true)}
+          />
+        )}
+
+        {/* Fullscreen Interactive 3D Floor Plan Modal */}
+        {show3DPlanModal && (
+          <FloorPlan3DModal
+            property={property}
+            initialRoomId={focused3DRoomId}
+            onClose={() => setShow3DPlanModal(false)}
+            onBookVirtualTour={() => setShowVirtualTourModal(true)}
+            onBookInPerson={() => setShowConfirmationModal(true)}
+          />
+        )}
+
+        {/* Live Guided Virtual Tour Booking Modal */}
+        {showVirtualTourModal && (
+          <VirtualTourBookingModal
+            property={property}
+            hostName={hostInfo.name}
+            hostPhone={hostInfo.phone}
+            onClose={() => setShowVirtualTourModal(false)}
+            onOpenFloorPlan3D={() => {
+              setFocused3DRoomId(null);
+              setShow3DPlanModal(true);
+            }}
+            onConfirmed={(_booking, record) => {
+              const activePromo = PromotionsDb.getActiveCampaignForProperty(property.id);
+              if (activePromo) {
+                void promotionClient.recordAnalyticsEvent({
+                  campaignId: activePromo.id,
+                  listingId: property.id,
+                  eventType: 'VIEWING_BOOKING',
+                  surface: 'DIRECT',
+                });
+              }
+              setReviewToast(
+                `Virtual tour booked for ${record.scheduledTime || 'your slot'}!`
+              );
+              setTimeout(() => setReviewToast(null), 3200);
+            }}
           />
         )}
 

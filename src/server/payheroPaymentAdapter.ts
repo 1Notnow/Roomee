@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { financeRepository, GatewayConfig, PaymentPurpose } from './financeDb.ts';
+import { financeRepository, type GatewayConfig, type PaymentPurpose } from './financeDb.ts';
 import { phoneService } from './phoneService.ts';
 
 export class PayheroPaymentAdapter {

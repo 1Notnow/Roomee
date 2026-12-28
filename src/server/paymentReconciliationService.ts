@@ -1,4 +1,4 @@
-import { financeRepository, GatewayProvider } from './financeDb.ts';
+import { financeRepository, type GatewayProvider } from './financeDb.ts';
 
 export class PaymentReconciliationService {
   static getMetrics(filters?: { provider?: string; currency?: string; dateRange?: string }) {

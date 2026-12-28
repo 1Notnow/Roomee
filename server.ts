@@ -1,6 +1,8 @@
 import 'dotenv/config';
 import express from 'express';
-import http from 'http';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
 import { financeRoutes } from './src/server/financeRoutes.ts';
 import { marketplaceRoutes } from './src/server/marketplaceRoutes.ts';
@@ -119,12 +121,21 @@ async function startServer() {
     });
   });
 
-  // Vite development middleware
-  const vite = await createViteServer({
-    server: { middlewareMode: true },
-    appType: 'spa',
-  });
-  app.use(vite.middlewares);
+  // Serve prebuilt SPA bundle in production when available; otherwise use Vite dev middleware
+  const distPath = path.resolve(process.cwd(), 'dist');
+  const distIndexPath = path.join(distPath, 'index.html');
+  if (isProductionRuntime() && fs.existsSync(distIndexPath)) {
+    app.use(express.static(distPath));
+    app.get('*', (_req, res) => {
+      res.sendFile(distIndexPath);
+    });
+  } else {
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  }
 
   const server = http.createServer(app);
   realtimeHub.initialize(server);

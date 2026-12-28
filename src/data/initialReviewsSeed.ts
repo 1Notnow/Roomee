@@ -1,4 +1,4 @@
-import { ReviewItem } from '../types/reviews.ts';
+import type { ReviewItem } from '../types/reviews.ts';
 
 export const INITIAL_REVIEWS_SEED: ReviewItem[] = [
   {
